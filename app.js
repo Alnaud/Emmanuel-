@@ -48,6 +48,7 @@ function unlock() {
   $("lock").classList.add("hidden");
   $("app").classList.remove("hidden");
   renderHistory();
+  if (typeof initTrading === "function") initTrading();
   if (!store.get("apiKey")) {
     addMessage("system", "Welcome, Arnold. Open Settings and paste a free Gemini or Groq API key to wake me up.");
   } else if (history.length === 0) {
@@ -113,7 +114,8 @@ function systemPrompt() {
   const now = new Date().toLocaleString("en-GB", { timeZone: "Africa/Kigali", dateStyle: "full", timeStyle: "short" });
   const mem = getMemories();
   return `${PERSONALITY}\n\nCurrent date and time in Kigali: ${now}\n\n${KNOWLEDGE}` +
-    (mem.length ? `\nTHINGS ARNOLD ASKED YOU TO REMEMBER\n- ${mem.join("\n- ")}\n` : "");
+    (mem.length ? `\nTHINGS ARNOLD ASKED YOU TO REMEMBER\n- ${mem.join("\n- ")}\n` : "") +
+    (typeof tradingSummary === "function" ? tradingSummary() : "");
 }
 
 async function askBrain(userText) {
@@ -165,6 +167,10 @@ async function handle(userText) {
   addMessage("user", userText);
 
   let answer = handleMemoryCommand(userText);
+  if (!answer && typeof handleTradingCommand === "function") {
+    setStatus("Checking the trading desk...");
+    try { answer = await handleTradingCommand(userText); } catch (err) { answer = "Trading desk problem: " + err.message; }
+  }
   if (!answer) {
     const thinking = addMessage("bot", "...");
     setStatus("Thinking...");

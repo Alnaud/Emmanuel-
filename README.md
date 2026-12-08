@@ -107,3 +107,21 @@ Build these one at a time with Claude Code when the basics work:
 | "model not found" | The default model name changed; put a current model name in Settings → Model (check AI Studio or Groq's model list) |
 | No sound | Check Settings → "Speak answers out loud", turn off silent mode, and turn up the volume |
 | Forgot PIN | On iPhone: delete Emmanuel from the home screen, then go to **Settings → Safari → Advanced → Website Data**, find `github.io` and delete it. Add it to the home screen again and create a new PIN (this also clears memory and settings) |
+
+## Practice trading desk (demo money only)
+
+Tap **Trading** (or say "start trading") and Emmanuel trades a **$10,000 practice account** with fixed rules. No real money, no sign-up, no API key: prices come free from Binance's public market data.
+
+**The rules Emmanuel follows**
+- Bitcoin, Ethereum and Solana, 1-hour candles, buys only.
+- Buys when the trend is up (EMA20 above EMA50) and price bounces back above EMA20.
+- Stop loss 2 x ATR below entry, take profit at 2x the risk, risks 1% of the balance per trade, counts 0.1% fees.
+
+**Challenge rules (like a prop firm):** pass at +10%, fail at -5% in one day or -10% in total.
+
+**Say to Emmanuel:** "start trading", "stop trading", "trading status", "backtest my strategy", "reset trading account". Any other trading question goes to the AI, which can see your account and journal.
+
+**Important**
+- It only trades while the app is open (phones pause web apps in the background). Open it a few times a day; when you do, it catches up on stops and targets it missed, up to about a week back.
+- Judge it only after **2+ months and 30+ trades**. Only consider paying for a real prop challenge if it stays profitable inside the rules for that long.
+- Change the rules in `TRADE_SETTINGS` at the top of `trading.js`.
