@@ -28,6 +28,7 @@
     <header>
       <div class="brand"><span class="logo small">E</span> Emmanuel</div>
       <div class="header-actions">
+        <button id="tradeBtn" class="ghost" title="Practice trading">Trading</button>
         <button id="memoryBtn" class="ghost" title="Memory">Memory</button>
         <button id="settingsBtn" class="ghost" title="Settings">Settings</button>
       </div>
@@ -87,7 +88,24 @@
     </form>
   </dialog>
 
+  <!-- Practice trading (demo money only) -->
+  <dialog id="trading">
+    <form method="dialog" class="card">
+      <h2>Practice trading desk</h2>
+      <p class="muted tiny">Demo money only ($200 practice account). Emmanuel follows fixed rules on Bitcoin, Ethereum and Solana, and only trades while this app is open. Say "start trading", "trading status" or "backtest".</p>
+      <div id="tradeBody"></div>
+      <div class="row wrap">
+        <button id="tradeStart" type="button" class="primary">Start</button>
+        <button id="tradeStop" type="button" class="ghost">Pause</button>
+        <button id="tradeBacktest" type="button" class="ghost">Backtest</button>
+        <button id="tradeReset" type="button" class="ghost danger">Reset</button>
+        <button value="close" class="ghost">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="knowledge.js"></script>
+  <script src="trading.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Lets Emmanuel install on your phone's home screen and open fast.
-const CACHE = "emmanuel-v1";
-const FILES = ["./", "./index.html", "./style.css", "./app.js", "./knowledge.js", "./manifest.json", "./icon.svg"];
+const CACHE = "emmanuel-v2";
+const FILES = ["./", "./index.html", "./style.css", "./app.js", "./knowledge.js", "./trading.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
