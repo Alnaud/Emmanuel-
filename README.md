@@ -110,7 +110,7 @@ Build these one at a time with Claude Code when the basics work:
 
 ## Practice trading desk (demo money only)
 
-Tap **Trading** (or say "start trading") and Emmanuel trades a **$10,000 practice account** with fixed rules. No real money, no sign-up, no API key: prices come free from Binance's public market data.
+Tap **Trading** (or say "start trading") and Emmanuel trades a **$200 practice account** with fixed rules. No real money, no sign-up, no API key: prices come free from Binance's public market data.
 
 **The rules Emmanuel follows**
 - Bitcoin, Ethereum and Solana, 1-hour candles, buys only.

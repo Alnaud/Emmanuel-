@@ -1,13 +1,13 @@
 // =============================================================
 // EMMANUEL'S PAPER-TRADING DESK (demo money only)
-// Emmanuel trades a $10,000 practice account with fixed rules,
+// Emmanuel trades a small ($200) practice account with fixed rules,
 // using free live crypto prices. No real money, no sign-up.
 // Goal: prove (or disprove) a strategy BEFORE paying for any
 // prop-firm challenge. If it can't pass here, it won't pass there.
 // =============================================================
 
 const TRADE_SETTINGS = {
-  startBalance: 10000,        // practice dollars
+  startBalance: 200,          // practice dollars (small on purpose, like a real first account)
   symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
   interval: "1h",             // one candle per hour
   riskPerTrade: 0.01,         // risk 1% of the balance on each trade
@@ -204,7 +204,7 @@ function startAutoTrading() {
 }
 function stopAutoTrading() { tstore.set("auto", false); clearInterval(tradeTimer); tradeTimer = null; return "Practice trading is paused."; }
 
-function resetAccount() { stopAutoTrading(); acct = freshAccount(); saveAcct(); renderTradingPanel(); return "New $10,000 practice challenge ready. Say \"start trading\" to begin."; }
+function resetAccount() { stopAutoTrading(); acct = freshAccount(); saveAcct(); renderTradingPanel(); return `New $${TRADE_SETTINGS.startBalance} practice challenge ready. Say "start trading" to begin.`; }
 
 function tradingStats() {
   const j = acct.journal, wins = j.filter((t) => t.pnl > 0).length;
@@ -238,7 +238,7 @@ function tradingSummary() {
   const last = acct.journal.slice(-5).map((t) => `${NAMES[t.sym]} ${t.why} ${t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}`).join("; ") || "none yet";
   return `\nPAPER-TRADING DESK (demo money only, never real money)\n` +
     `- Rules: ${TRADE_SETTINGS.symbols.map((x) => NAMES[x]).join(", ")} on 1-hour candles, long only. Enter when EMA20 is above EMA50 and price bounces back above EMA20. Stop = 2x ATR, target = 2x risk, risk 1% per trade, 0.1% fees.\n` +
-    `- Challenge: start $10,000, pass at +10%, fail at -5% in a day or -10% total.\n` +
+    `- Challenge: start $${TRADE_SETTINGS.startBalance}, pass at +10%, fail at -5% in a day or -10% total.\n` +
     `- Now: balance $${acct.balance.toFixed(2)}, ${s.trades} closed trades, win rate ${s.winRate}%, open: ${openList}. Status: ${acct.status}. Auto-trading ${tstore.get("auto", false) ? "on" : "off"}.\n` +
     `- Last trades: ${last}\n` +
     `- As trading coach: be honest. Never promise profits. Most traders and most prop-firm challengers lose. ` +
