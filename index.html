@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Emmanuel</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Lock screen: only Arnold gets in -->
+  <section id="lock" class="screen">
+    <div class="card center">
+      <div class="logo">E</div>
+      <h1>Emmanuel</h1>
+      <p id="lockHint" class="muted">Enter your PIN</p>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" />
+      <button id="unlockBtn" class="primary">Unlock</button>
+      <p id="lockError" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Main app -->
+  <section id="app" class="screen hidden">
+    <header>
+      <div class="brand"><span class="logo small">E</span> Emmanuel</div>
+      <div class="header-actions">
+        <button id="memoryBtn" class="ghost" title="Memory">Memory</button>
+        <button id="settingsBtn" class="ghost" title="Settings">Settings</button>
+      </div>
+    </header>
+
+    <main id="chat" aria-live="polite"></main>
+
+    <footer>
+      <div id="status" class="muted">Tap the mic and talk</div>
+      <div class="controls">
+        <label class="wake"><input type="checkbox" id="wakeToggle" /> Listen for "Hey Emmanuel"</label>
+        <button id="micBtn" class="mic" aria-label="Talk">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+        </button>
+      </div>
+      <form id="textForm">
+        <input id="textInput" placeholder="Or type to Emmanuel..." autocomplete="off" />
+        <button class="primary" type="submit">Send</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- Settings -->
+  <dialog id="settings">
+    <form method="dialog" class="card">
+      <h2>Settings</h2>
+      <label>AI brain
+        <select id="provider">
+          <option value="gemini">Google Gemini (free tier)</option>
+          <option value="groq">Groq (free tier, Llama)</option>
+        </select>
+      </label>
+      <label>API key <input id="apiKey" type="password" placeholder="Paste your free API key" /></label>
+      <label>Model <input id="model" placeholder="Leave empty for default" /></label>
+      <label>Voice <select id="voice"></select></label>
+      <label>Speaking speed <input id="rate" type="range" min="0.7" max="1.4" step="0.1" value="1" /></label>
+      <label class="row"><input type="checkbox" id="speakToggle" checked /> Speak answers out loud</label>
+      <label>Change PIN <input id="newPin" type="password" inputmode="numeric" placeholder="New PIN (optional)" /></label>
+      <div class="row end">
+        <button value="cancel" class="ghost">Close</button>
+        <button id="saveSettings" value="save" class="primary">Save</button>
+      </div>
+      <p class="muted tiny">Your key and PIN stay on this device only.</p>
+    </form>
+  </dialog>
+
+  <!-- Memory -->
+  <dialog id="memory">
+    <form method="dialog" class="card">
+      <h2>What Emmanuel remembers</h2>
+      <p class="muted tiny">Say "Emmanuel, remember that..." to add. Edit your projects in knowledge.js.</p>
+      <ul id="memoryList"></ul>
+      <div class="row end">
+        <button id="clearMemory" type="button" class="ghost danger">Forget all</button>
+        <button value="close" class="primary">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="knowledge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

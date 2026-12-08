@@ -1,0 +1,102 @@
+# Emmanuel — Arnold's personal voice assistant
+
+Emmanuel listens to you, thinks with a free AI, and talks back. It knows your projects (eNkingi, NutriKeya, HomeMarket, kids reels), remembers what you tell it, and is locked with your PIN so it's yours only. It runs on your phone and laptop, and costs nothing.
+
+## How it works
+
+| Part | What it uses | Cost |
+| --- | --- | --- |
+| Ears (speech to text) | Chrome's built-in speech recognition | Free |
+| Brain | Google Gemini or Groq free API | Free (daily limits) |
+| Voice (text to speech) | Your phone's built-in voices | Free |
+| Knowledge | `knowledge.js` (your profile and projects) | Free |
+| Memory | Saved on your device ("remember that...") | Free |
+| Lock | A PIN, stored as a hash on your device | Free |
+
+## Files
+
+- `index.html` — the screens (lock, chat, settings, memory)
+- `style.css` — the look
+- `app.js` — everything Emmanuel does (lock, listening, AI, speaking, memory)
+- `knowledge.js` — **edit this** to teach Emmanuel about you and your projects
+- `manifest.json`, `sw.js`, `icon.svg` — make it installable on your phone
+
+## Step 1: Get a free API key (5 minutes)
+
+**Option A — Gemini (recommended to start)**
+1. Go to https://aistudio.google.com and sign in with Google.
+2. Click **Get API key** → **Create API key**.
+3. Copy it.
+
+**Option B — Groq (very fast, also free)**
+1. Go to https://console.groq.com and sign up.
+2. Open **API Keys** → **Create API Key**, and copy it.
+
+Free tiers have daily limits. If one runs out, switch to the other in Settings.
+
+## Step 2: Try it on your laptop
+
+The microphone only works over `https://` or on `localhost`, so open it through a tiny local server:
+
+```bash
+cd emmanuel
+python -m http.server 8000
+```
+
+Then open **http://localhost:8000** in **Chrome**.
+
+1. Create your PIN (4+ digits).
+2. Open **Settings**, choose Gemini or Groq, paste your key, press **Save**.
+3. Tap the mic and say: "What should I focus on for eNkingi this week?"
+
+## Step 3: Put it online for free (GitHub Pages)
+
+1. Create a new GitHub repo, for example `emmanuel`.
+2. Upload all the files in this folder (index.html at the top level).
+3. In the repo go to **Settings → Pages**, set **Source: Deploy from a branch**, branch `main`, folder `/root`, and **Save**.
+4. After a minute your app is at `https://<your-username>.github.io/emmanuel/`.
+
+Your API key is **not** in the code. It's typed into Settings and saved only on your device, and the PIN keeps others out of the app on your phone.
+
+## Step 4: Install it on your phone
+
+1. Open your GitHub Pages link in **Chrome on Android**.
+2. Tap the **⋮ menu → Add to Home screen → Install**.
+3. Open Emmanuel from your home screen, create your PIN, and add your key in Settings.
+
+(iPhone: open in Safari → Share → Add to Home Screen. Voice input on iPhone is weaker; typing always works.)
+
+## Talking to Emmanuel
+
+- **Tap the mic**, speak, and it answers out loud.
+- **"Hey Emmanuel" mode**: tick *Listen for "Hey Emmanuel"* and it waits for its name. Say "Hey Emmanuel, what's my plan for today?" Works best with the app open on screen in Chrome; phones stop listening when the screen locks.
+- **Memory**:
+  - "Emmanuel, remember that my ALU exams start on 15 January."
+  - "What do you remember?"
+  - "Forget everything."
+- **Type** in the box at the bottom when you can't talk.
+
+## Teaching Emmanuel about you
+
+Open `knowledge.js` and edit the text. Add new projects, goals, deadlines or anything you want it to always know. Keep it short and true. Change `PERSONALITY` in the same file if you want a different tone.
+
+## What it can't do yet (next steps)
+
+Build these one at a time with Claude Code when the basics work:
+
+1. **Voice that recognises only you.** Right now the PIN is the lock. Real speaker recognition needs a small Python server (for example with the free `resemblyzer` library).
+2. **Always-on wake word in the background.** Phones don't let web apps listen while locked. That needs a native Android app (for example with Kotlin, or React Native + Picovoice Porcupine's free tier).
+3. **Better voices.** The free built-in voices are OK. A nicer free option is Piper TTS running on a small server.
+4. **Actions.** Let Emmanuel add events to Google Calendar, read your eNkingi orders from Supabase, or send WhatsApp reminders.
+5. **Talk to Claude too.** Add Claude as a third "brain" in Settings using the Claude API (paid per use, so keep it optional).
+
+## If something goes wrong
+
+| Problem | Fix |
+| --- | --- |
+| "Microphone blocked" | Allow the mic in Chrome's site settings, and make sure the link starts with https or localhost |
+| "API key not valid" | Re-copy the key into Settings, no extra spaces |
+| "Quota exceeded" / "rate limit" | Free limit reached for today; switch provider in Settings |
+| "model not found" | The default model name changed; put a current model name in Settings → Model (check AI Studio or Groq's model list) |
+| No sound | Check Settings → "Speak answers out loud" and your phone's media volume |
+| Forgot PIN | In Chrome: site settings → clear data for the site, then create a new PIN (this also clears memory and settings) |
