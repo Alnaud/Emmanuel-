@@ -6,7 +6,7 @@ Emmanuel listens to you, thinks with a free AI, and talks back. It knows your pr
 
 | Part | What it uses | Cost |
 | --- | --- | --- |
-| Ears (speech to text) | Chrome's built-in speech recognition | Free |
+| Ears (speech to text) | Safari's built-in speech recognition (iPhone) or Chrome's (laptop) | Free |
 | Brain | Google Gemini or Groq free API | Free (daily limits) |
 | Voice (text to speech) | Your phone's built-in voices | Free |
 | Knowledge | `knowledge.js` (your profile and projects) | Free |
@@ -51,25 +51,32 @@ Then open **http://localhost:8000** in **Chrome**.
 
 ## Step 3: Put it online for free (GitHub Pages)
 
-1. Create a new GitHub repo, for example `emmanuel`.
-2. Upload all the files in this folder (index.html at the top level).
-3. In the repo go to **Settings → Pages**, set **Source: Deploy from a branch**, branch `main`, folder `/root`, and **Save**.
-4. After a minute your app is at `https://<your-username>.github.io/emmanuel/`.
+The code is already in your repo, `Alnaud/Emmanuel-`.
+
+1. In the repo go to **Settings → Pages**, set **Source: Deploy from a branch**, branch `main`, folder `/ (root)`, and **Save**.
+2. After a minute or two your app is at **https://alnaud.github.io/Emmanuel-/**
 
 Your API key is **not** in the code. It's typed into Settings and saved only on your device, and the PIN keeps others out of the app on your phone.
 
-## Step 4: Install it on your phone
+## Step 4: Install it on your iPhone
 
-1. Open your GitHub Pages link in **Chrome on Android**.
-2. Tap the **⋮ menu → Add to Home screen → Install**.
-3. Open Emmanuel from your home screen, create your PIN, and add your key in Settings.
+Use **Safari** for this step. Chrome on iPhone can't add it as an app.
 
-(iPhone: open in Safari → Share → Add to Home Screen. Voice input on iPhone is weaker; typing always works.)
+1. Open **https://alnaud.github.io/Emmanuel-/** in **Safari**.
+2. Tap the **Share** button (the square with an arrow pointing up) at the bottom.
+3. Scroll down and tap **Add to Home Screen**, then **Add**.
+4. Open Emmanuel from your home screen, create your PIN, and add your key in Settings.
+5. When it asks for the microphone, tap **Allow**.
+
+**iPhone tips**
+- Voice input on iPhone is less reliable than on a laptop. If the mic doesn't pick you up, type instead. Emmanuel still answers out loud.
+- If the mic never works from the home-screen icon, open the same link in a normal Safari tab. Speech recognition works more reliably there.
+- Turn off silent mode (the switch on the side) and turn up the volume, or you won't hear the answers.
 
 ## Talking to Emmanuel
 
 - **Tap the mic**, speak, and it answers out loud.
-- **"Hey Emmanuel" mode**: tick *Listen for "Hey Emmanuel"* and it waits for its name. Say "Hey Emmanuel, what's my plan for today?" Works best with the app open on screen in Chrome; phones stop listening when the screen locks.
+- **"Hey Emmanuel" mode**: tick *Listen for "Hey Emmanuel"* and it waits for its name. Say "Hey Emmanuel, what's my plan for today?" On iPhone this is the weakest part: it works only with the app open on screen, stops when the screen locks, and may miss its name. Tapping the mic is more reliable.
 - **Memory**:
   - "Emmanuel, remember that my ALU exams start on 15 January."
   - "What do you remember?"
@@ -85,7 +92,7 @@ Open `knowledge.js` and edit the text. Add new projects, goals, deadlines or any
 Build these one at a time with Claude Code when the basics work:
 
 1. **Voice that recognises only you.** Right now the PIN is the lock. Real speaker recognition needs a small Python server (for example with the free `resemblyzer` library).
-2. **Always-on wake word in the background.** Phones don't let web apps listen while locked. That needs a native Android app (for example with Kotlin, or React Native + Picovoice Porcupine's free tier).
+2. **Always-on wake word in the background.** Phones don't let web apps listen while locked. That needs a native iPhone app (for example with Swift, or React Native + Picovoice Porcupine's free tier). Note that publishing iPhone apps needs a Mac and an Apple Developer account.
 3. **Better voices.** The free built-in voices are OK. A nicer free option is Piper TTS running on a small server.
 4. **Actions.** Let Emmanuel add events to Google Calendar, read your eNkingi orders from Supabase, or send WhatsApp reminders.
 5. **Talk to Claude too.** Add Claude as a third "brain" in Settings using the Claude API (paid per use, so keep it optional).
@@ -94,9 +101,9 @@ Build these one at a time with Claude Code when the basics work:
 
 | Problem | Fix |
 | --- | --- |
-| "Microphone blocked" | Allow the mic in Chrome's site settings, and make sure the link starts with https or localhost |
+| "Microphone blocked" | On iPhone: iPhone **Settings → Safari → Microphone** → Ask or Allow. Or in Safari tap **aA → Website Settings → Microphone → Allow**. Make sure the link starts with https |
 | "API key not valid" | Re-copy the key into Settings, no extra spaces |
 | "Quota exceeded" / "rate limit" | Free limit reached for today; switch provider in Settings |
 | "model not found" | The default model name changed; put a current model name in Settings → Model (check AI Studio or Groq's model list) |
-| No sound | Check Settings → "Speak answers out loud" and your phone's media volume |
-| Forgot PIN | In Chrome: site settings → clear data for the site, then create a new PIN (this also clears memory and settings) |
+| No sound | Check Settings → "Speak answers out loud", turn off silent mode, and turn up the volume |
+| Forgot PIN | On iPhone: delete Emmanuel from the home screen, then go to **Settings → Safari → Advanced → Website Data**, find `github.io` and delete it. Add it to the home screen again and create a new PIN (this also clears memory and settings) |

@@ -248,7 +248,7 @@ function makeRecognizer() {
 }
 
 function startListening() {
-  if (!SR) { setStatus("Voice input needs Chrome. You can still type."); return; }
+  if (!SR) { setStatus("Voice input isn't available here. Try a normal Safari tab, or type instead."); return; }
   if (listening) return;
   recognizer = makeRecognizer();
   try {
