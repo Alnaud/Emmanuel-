@@ -119,7 +119,9 @@ function systemPrompt() {
 async function askBrain(userText) {
   const provider = store.get("provider", "gemini");
   const key = store.get("apiKey");
-  const model = store.get("model") || DEFAULT_MODELS[provider];
+  // Ignore anything in the Model box that isn't a real model name (e.g. "gemini api")
+  const typed = (store.get("model") || "").trim();
+  const model = /^[a-z0-9][a-z0-9._\/-]*$/i.test(typed) ? typed : DEFAULT_MODELS[provider];
   if (!key) throw new Error("No API key yet. Open Settings and paste your free key.");
   const recent = history.slice(-MAX_HISTORY);
 
