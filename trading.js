@@ -239,7 +239,7 @@ function tradingSummary() {
   return `\nPAPER-TRADING DESK (demo money only, never real money)\n` +
     `- Rules: ${TRADE_SETTINGS.symbols.map((x) => NAMES[x]).join(", ")} on 1-hour candles, long only. Enter when EMA20 is above EMA50 and price bounces back above EMA20. Stop = 2x ATR, target = 2x risk, risk 1% per trade, 0.1% fees.\n` +
     `- Challenge: start $${TRADE_SETTINGS.startBalance}, pass at +10%, fail at -5% in a day or -10% total.\n` +
-    `- Now: balance $${acct.balance.toFixed(2)}, ${s.trades} closed trades, win rate ${s.winRate}%, open: ${openList}. Status: ${acct.status}. Auto-trading ${tstore.get("auto", false) ? "on" : "off"}.\n` +
+    `- Now: balance $${acct.balance.toFixed(2)}, ${s.trades} closed trades, win rate ${s.winRate}%, open: ${openList}. Status: ${acct.status}. Auto-trading ${tstore.get("auto", true) ? "on" : "off"}.\n` +
     `- Last trades: ${last}\n` +
     `- As trading coach: be honest. Never promise profits. Most traders and most prop-firm challengers lose. ` +
     `Only suggest paying for a real prop challenge after 2+ months and 30+ demo trades with steady profit inside the rules.\n`;
@@ -277,7 +277,7 @@ function renderTradingPanel() {
       <div><span class="muted tiny">Equity</span><b>$${eq.toFixed(2)}</b></div>
       <div><span class="muted tiny">Win rate</span><b>${s.winRate}% (${s.trades})</b></div>
     </div>
-    <div class="muted tiny">Target progress: ${Math.max(0, prog).toFixed(0)}% · Status: ${acct.status} · Auto: ${tstore.get("auto", false) ? "on" : "off"}</div>
+    <div class="muted tiny">Target progress: ${Math.max(0, prog).toFixed(0)}% · Status: ${acct.status} · Auto: ${tstore.get("auto", true) ? "on" : "off"}</div>
     <div class="bar"><i style="width:${Math.min(100, Math.max(0, prog))}%"></i></div>
     <h3>Open</h3><ul class="tlist">${open}</ul>
     <h3>Recent</h3><ul class="tlist">${hist}</ul>`;
@@ -291,7 +291,7 @@ function initTrading() {
   if (stop) stop.onclick = () => { log(stopAutoTrading()); renderTradingPanel(); };
   if (reset) reset.onclick = () => { if (confirmReset()) log(resetAccount()); };
   if (bt) bt.onclick = async () => { bt.disabled = true; bt.textContent = "Testing..."; log(await runBacktest().catch((e) => "Backtest failed: " + e.message)); bt.disabled = false; bt.textContent = "Backtest"; };
-  if (tstore.get("auto", false) && acct.status === "active") startAutoTrading();
+  if (tstore.get("auto", true) && acct.status === "active") startAutoTrading();
 }
 
 // Two taps to reset, so a stray tap doesn't wipe the journal (no browser pop-ups)
