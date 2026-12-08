@@ -15,7 +15,7 @@ const store = {
   remove(key) { try { localStorage.removeItem("emmanuel_" + key); } catch {} },
 };
 
-const DEFAULT_MODELS = { gemini: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile" };
+const DEFAULT_MODELS = { gemini: "gemini-3.5-flash-lite", groq: "llama-3.3-70b-versatile" };
 const WAKE_WORDS = ["emmanuel", "emanuel", "immanuel", "emmanuelle"];
 const MAX_HISTORY = 12; // past messages sent to the AI each time
 

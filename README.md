@@ -32,7 +32,7 @@ Emmanuel listens to you, thinks with a free AI, and talks back. It knows your pr
 1. Go to https://console.groq.com and sign up.
 2. Open **API Keys** → **Create API Key**, and copy it.
 
-Free tiers have daily limits. If one runs out, switch to the other in Settings.
+Free tiers have daily limits that reset every day. Emmanuel uses **gemini-3.5-flash-lite** by default, which gives about **500 questions a day** (15 a minute) for free. Bigger models like gemini-3.8-flash give only about 20 a day, so leave the Model box empty unless you have a reason. If you run out, switch to Groq in Settings. Your exact limits are on the **Rate limits** page in AI Studio.
 
 ## Step 2: Try it on your laptop
 
