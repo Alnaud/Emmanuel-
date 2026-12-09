@@ -125,3 +125,7 @@ Emmanuel starts trading by himself the first time you open the app. He trades a 
 - It only trades while the app is open (phones pause web apps in the background). Open it a few times a day; when you do, it catches up on stops and targets it missed, up to about a week back.
 - Judge it only after **2+ months and 30+ trades**. Only consider paying for a real prop challenge if it stays profitable inside the rules for that long.
 - Change the rules in `TRADE_SETTINGS` at the top of `trading.js`.
+
+## MetaTrader 5 trading (laptop, demo only)
+
+The `trader` folder has a Python program that connects Emmanuel's rules to MetaTrader 5 on your Windows laptop and trades your OANDA **demo** account. Setup steps are in [`trader/README.md`](trader/README.md).

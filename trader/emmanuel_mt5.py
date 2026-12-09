@@ -1,0 +1,319 @@
+"""
+EMMANUEL <-> METATRADER 5 BRIDGE  (DEMO ACCOUNTS ONLY)
+======================================================
+Runs on your Windows laptop next to MetaTrader 5.
+It reads prices from MT5, checks Emmanuel's rules and, in "run" mode,
+places small trades on your DEMO account.
+
+Same strategy as Emmanuel's practice desk in the app:
+  - Trade WITH the trend (EMA20 above/below EMA50 on 1-hour candles)
+  - Enter on a pullback bounce back through EMA20
+  - Stop loss = 2 x ATR, take profit = 2 x the risk
+  - Risk 1% of the balance per trade, max 1 open trade per pair
+  - Stop trading for the day after -5%, stop completely after -10%
+
+Commands (type in the terminal, inside this folder):
+  python emmanuel_mt5.py check       -> is MT5 connected? which account?
+  python emmanuel_mt5.py scan        -> look for signals now, NO trading
+  python emmanuel_mt5.py backtest    -> how would the rules have done on past data?
+  python emmanuel_mt5.py run         -> trade the DEMO account, checks every 5 minutes
+  python emmanuel_mt5.py status      -> balance, open trades, today's result
+
+Gemini (optional): set GEMINI_API_KEY and Emmanuel explains each trade in plain words.
+Gemini only EXPLAINS. The rules decide. (Chat AIs are not reliable price predictors.)
+
+This is a learning tool, not financial advice. It refuses to run on a real-money account.
+"""
+import csv, datetime as dt, json, os, sys, time
+
+# ----------------------------- SETTINGS -----------------------------
+SETTINGS = {
+    "symbols": ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"],  # change to the names your broker uses
+    "timeframe": "H1",            # 1-hour candles
+    "ema_fast": 20, "ema_slow": 50, "atr_period": 14,
+    "atr_stop": 2.0,              # stop loss = 2 x ATR
+    "reward_to_risk": 2.0,        # take profit = 2 x the risk
+    "risk_per_trade": 0.01,       # risk 1% of balance per trade
+    "max_daily_loss": 0.05,       # stop for the day after -5%
+    "max_total_loss": 0.10,       # stop completely after -10% from the starting balance
+    "allow_shorts": True,         # forex can go down too: mirror rule for downtrends
+    "check_every_minutes": 5,
+    "magic": 240117,              # tag so Emmanuel only touches his own trades
+    "gemini_model": "gemini-3.5-flash-lite",
+}
+HERE = os.path.dirname(os.path.abspath(__file__))
+JOURNAL = os.path.join(HERE, "journal.csv")
+STATE = os.path.join(HERE, "state.json")
+STATUS_FILE = os.path.join(HERE, "status.json")   # Emmanuel can read this later
+
+
+# ----------------------------- INDICATORS (pure, testable) -----------------------------
+def ema(values, period):
+    k = 2 / (period + 1); out = []
+    for i, v in enumerate(values):
+        out.append(v if i == 0 else v * k + out[-1] * (1 - k))
+    return out
+
+def atr(highs, lows, closes, period=14):
+    tr = []
+    for i in range(len(closes)):
+        if i == 0: tr.append(highs[i] - lows[i])
+        else: tr.append(max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])))
+    return ema(tr, period)
+
+def signal_at(c, i, e20, e50, a, allow_shorts=True):
+    """c = dict of lists (open/high/low/close). Signal is judged on CLOSED candle i."""
+    if i < 60: return None
+    close, prev = c["close"][i], c["close"][i - 1]
+    up = e20[i] > e50[i] and e50[i] > e50[i - 5]
+    down = e20[i] < e50[i] and e50[i] < e50[i - 5]
+    if up and prev < e20[i - 1] and close > e20[i]:
+        stop = close - SETTINGS["atr_stop"] * a[i]
+        return {"side": "buy", "entry": close, "stop": stop, "target": close + SETTINGS["reward_to_risk"] * (close - stop),
+                "reason": "Uptrend (EMA20 above a rising EMA50) and price bounced back above EMA20"}
+    if allow_shorts and down and prev > e20[i - 1] and close < e20[i]:
+        stop = close + SETTINGS["atr_stop"] * a[i]
+        return {"side": "sell", "entry": close, "stop": stop, "target": close - SETTINGS["reward_to_risk"] * (stop - close),
+                "reason": "Downtrend (EMA20 below a falling EMA50) and price dropped back below EMA20"}
+    return None
+
+def exit_for(pos, high, low):
+    """Stop is checked first (the careful assumption when both are hit in one candle)."""
+    if pos["side"] == "buy":
+        if low <= pos["stop"]: return pos["stop"], "stop loss"
+        if high >= pos["target"]: return pos["target"], "take profit"
+    else:
+        if high >= pos["stop"]: return pos["stop"], "stop loss"
+        if low <= pos["target"]: return pos["target"], "take profit"
+    return None
+
+def backtest_candles(c, start_balance=1000.0, spread=0.0):
+    """Risk-based backtest in R units (1R = the amount risked). Spread is subtracted on entry."""
+    closes = c["close"]; e20 = ema(closes, SETTINGS["ema_fast"]); e50 = ema(closes, SETTINGS["ema_slow"])
+    a = atr(c["high"], c["low"], closes, SETTINGS["atr_period"])
+    bal, peak, maxdd, trades, pos = start_balance, start_balance, 0.0, [], None
+    for i in range(60, len(closes)):
+        if pos:
+            ex = exit_for(pos, c["high"][i], c["low"][i])
+            if ex:
+                price, why = ex
+                move = (price - pos["entry"]) if pos["side"] == "buy" else (pos["entry"] - price)
+                r = (move - spread) / pos["risk"]
+                pnl = bal * SETTINGS["risk_per_trade"] * r
+                bal += pnl; trades.append({"side": pos["side"], "r": r, "why": why})
+                peak = max(peak, bal); maxdd = max(maxdd, (peak - bal) / peak)
+                pos = None
+            continue
+        s = signal_at(c, i, e20, e50, a, SETTINGS["allow_shorts"])
+        if s: pos = dict(s, risk=abs(s["entry"] - s["stop"]))
+    wins = sum(1 for t in trades if t["r"] > 0)
+    return {"trades": len(trades), "wins": wins, "win_rate": wins / len(trades) if trades else 0.0,
+            "return_pct": (bal - start_balance) / start_balance, "max_drawdown": maxdd, "end_balance": bal,
+            "total_r": sum(t["r"] for t in trades)}
+
+def lot_size(balance, entry, stop, tick_size, tick_value, vol_min, vol_max, vol_step):
+    """How many lots so that hitting the stop loses ~risk_per_trade of the balance."""
+    risk_money = balance * SETTINGS["risk_per_trade"]
+    loss_per_lot = abs(entry - stop) / tick_size * tick_value
+    if loss_per_lot <= 0: return 0.0
+    lots = risk_money / loss_per_lot
+    lots = int(lots / vol_step + 1e-9) * vol_step         # round DOWN to the broker's step
+    if lots < vol_min: return 0.0                    # too risky even at the smallest size -> skip
+    return round(min(lots, vol_max), 2)
+
+
+# ----------------------------- METATRADER -----------------------------
+def connect():
+    try:
+        import MetaTrader5 as mt5
+    except ImportError:
+        sys.exit("MetaTrader5 package missing. Run:  pip install MetaTrader5")
+    if not mt5.initialize():
+        sys.exit(f"Couldn't connect to MetaTrader 5 ({mt5.last_error()}). Is MT5 open and logged in?")
+    info = mt5.account_info()
+    if info is None:
+        sys.exit("MT5 is open but not logged in to an account.")
+    if info.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+        mt5.shutdown()
+        sys.exit("SAFETY STOP: this is NOT a demo account. Emmanuel only trades demo accounts.")
+    return mt5, info
+
+def tf(mt5):
+    return {"M15": mt5.TIMEFRAME_M15, "H1": mt5.TIMEFRAME_H1, "H4": mt5.TIMEFRAME_H4, "D1": mt5.TIMEFRAME_D1}[SETTINGS["timeframe"]]
+
+def candles(mt5, symbol, count):
+    if not mt5.symbol_select(symbol, True):
+        return None
+    rates = mt5.copy_rates_from_pos(symbol, tf(mt5), 0, count)
+    if rates is None or len(rates) < 80:
+        return None
+    rates = rates[:-1]   # drop the candle that is still forming
+    return {k: [float(r[k]) for r in rates] for k in ("open", "high", "low", "close")} | {"time": [int(r["time"]) for r in rates]}
+
+def my_positions(mt5, symbol=None):
+    ps = mt5.positions_get(symbol=symbol) if symbol else mt5.positions_get()
+    return [p for p in (ps or []) if p.magic == SETTINGS["magic"]]
+
+def today_closed_pnl(mt5):
+    start = dt.datetime.combine(dt.date.today(), dt.time.min)
+    deals = mt5.history_deals_get(start, dt.datetime.now() + dt.timedelta(days=1)) or []
+    return sum(d.profit + d.commission + d.swap for d in deals if d.magic == SETTINGS["magic"])
+
+def filling_mode(mt5, sym_info):
+    fm = sym_info.filling_mode
+    if fm & 1: return mt5.ORDER_FILLING_FOK
+    if fm & 2: return mt5.ORDER_FILLING_IOC
+    return mt5.ORDER_FILLING_RETURN
+
+def place(mt5, symbol, s, balance):
+    si = mt5.symbol_info(symbol); tick = mt5.symbol_info_tick(symbol)
+    if si is None or tick is None: return None, "no price"
+    price = tick.ask if s["side"] == "buy" else tick.bid
+    risk = abs(s["entry"] - s["stop"])
+    stop = price - risk if s["side"] == "buy" else price + risk
+    target = price + SETTINGS["reward_to_risk"] * risk if s["side"] == "buy" else price - SETTINGS["reward_to_risk"] * risk
+    lots = lot_size(balance, price, stop, si.trade_tick_size, si.trade_tick_value, si.volume_min, si.volume_max, si.volume_step)
+    if lots <= 0: return None, "position would be too big for 1% risk - skipped"
+    req = {"action": mt5.TRADE_ACTION_DEAL, "symbol": symbol, "volume": lots,
+           "type": mt5.ORDER_TYPE_BUY if s["side"] == "buy" else mt5.ORDER_TYPE_SELL,
+           "price": price, "sl": round(stop, si.digits), "tp": round(target, si.digits), "deviation": 20,
+           "magic": SETTINGS["magic"], "comment": "Emmanuel demo", "type_time": mt5.ORDER_TIME_GTC,
+           "type_filling": filling_mode(mt5, si)}
+    res = mt5.order_send(req)
+    if res is None or res.retcode != mt5.TRADE_RETCODE_DONE:
+        return None, f"order refused ({getattr(res, 'retcode', '?')} {getattr(res, 'comment', mt5.last_error())})"
+    return {"lots": lots, "price": price, "stop": stop, "target": target, "ticket": res.order}, "ok"
+
+
+# ----------------------------- GEMINI (explains only) -----------------------------
+def explain(text):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key: return None
+    try:
+        import requests
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{SETTINGS['gemini_model']}:generateContent?key={key}"
+        prompt = ("You are Emmanuel, Arnold's assistant. In 2 short sentences, explain this demo trade in plain English "
+                  "for a beginner, and remind him it's practice money. Do not predict the future.\n\n" + text)
+        r = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=20)
+        return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except Exception:
+        return None
+
+
+# ----------------------------- STATE / JOURNAL -----------------------------
+def load_state():
+    try: return json.load(open(STATE))
+    except Exception: return {}
+
+def save_state(s): json.dump(s, open(STATE, "w"), indent=2)
+
+def journal(row):
+    new = not os.path.exists(JOURNAL)
+    with open(JOURNAL, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["time", "symbol", "side", "lots", "price", "stop", "target", "reason", "note"])
+        if new: w.writeheader()
+        w.writerow(row)
+
+def say(msg): print(f"[{dt.datetime.now():%H:%M}] {msg}", flush=True)
+
+
+# ----------------------------- COMMANDS -----------------------------
+def cmd_check():
+    mt5, info = connect()
+    say(f"Connected. Account {info.login} on {info.server} (DEMO). Balance {info.balance:.2f} {info.currency}.")
+    for sym in SETTINGS["symbols"]:
+        ok = mt5.symbol_select(sym, True)
+        say(f"  {sym}: {'found' if ok else 'NOT FOUND - check the name in Market Watch'}")
+    mt5.shutdown()
+
+def cmd_scan():
+    mt5, info = connect()
+    for sym in SETTINGS["symbols"]:
+        c = candles(mt5, sym, 300)
+        if not c: say(f"{sym}: no data"); continue
+        e20, e50 = ema(c["close"], 20), ema(c["close"], 50); a = atr(c["high"], c["low"], c["close"], 14)
+        i = len(c["close"]) - 1
+        s = signal_at(c, i, e20, e50, a, SETTINGS["allow_shorts"])
+        trend = "up" if e20[i] > e50[i] else "down"
+        say(f"{sym}: trend {trend}, " + (f"SIGNAL {s['side'].upper()} - {s['reason']}" if s else "no signal right now"))
+    mt5.shutdown()
+
+def cmd_backtest():
+    mt5, info = connect()
+    say("Backtest on the last ~3000 one-hour candles per pair (includes the spread, not swaps).")
+    total_r = 0
+    for sym in SETTINGS["symbols"]:
+        c = candles(mt5, sym, 3000); si = mt5.symbol_info(sym)
+        if not c or si is None: say(f"{sym}: no data"); continue
+        spread = si.spread * si.point
+        r = backtest_candles(c, 1000.0, spread)
+        total_r += r["total_r"]
+        say(f"{sym}: {r['trades']} trades, win rate {r['win_rate']:.0%}, return {r['return_pct']:+.1%}, "
+            f"worst drop {r['max_drawdown']:.1%}, total {r['total_r']:+.1f}R")
+    say(f"All pairs together: {total_r:+.1f}R (1R = the 1% you risk per trade).")
+    say("Past results don't guarantee anything. Judge it on months of DEMO trading too.")
+    mt5.shutdown()
+
+def cmd_status():
+    mt5, info = connect()
+    st = load_state()
+    pos = my_positions(mt5)
+    say(f"Balance {info.balance:.2f}, equity {info.equity:.2f} {info.currency}. Today's closed result: {today_closed_pnl(mt5):+.2f}")
+    if st.get("start_balance"):
+        say(f"Since start: {(info.equity - st['start_balance']) / st['start_balance']:+.1%}")
+    for p in pos:
+        say(f"  OPEN {p.symbol} {'BUY' if p.type == 0 else 'SELL'} {p.volume} lots, profit {p.profit:+.2f}")
+    if not pos: say("  No open trades.")
+    mt5.shutdown()
+
+def cmd_run():
+    mt5, info = connect()
+    st = load_state()
+    st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {}); save_state(st)
+    say(f"Emmanuel is trading the DEMO account {info.login}. Press Ctrl+C to stop.")
+    while True:
+        try:
+            info = mt5.account_info()
+            if info is None:
+                say("Lost connection to MT5, retrying..."); mt5.initialize(); time.sleep(30); continue
+            total_dd = (st["start_balance"] - info.equity) / st["start_balance"]
+            day = today_closed_pnl(mt5) / max(info.balance, 1)
+            status = {"time": dt.datetime.now().isoformat(timespec="seconds"), "balance": info.balance, "equity": info.equity,
+                      "open": [{"symbol": p.symbol, "side": "buy" if p.type == 0 else "sell", "lots": p.volume, "profit": p.profit} for p in my_positions(mt5)],
+                      "today_pct": day, "since_start_pct": -total_dd, "stopped": None}
+            if total_dd >= SETTINGS["max_total_loss"]:
+                status["stopped"] = "total loss limit hit - Emmanuel stopped for good"; json.dump(status, open(STATUS_FILE, "w"), indent=2)
+                say(status["stopped"]); break
+            if day <= -SETTINGS["max_daily_loss"]:
+                status["stopped"] = "daily loss limit hit - no new trades today"
+            else:
+                for sym in SETTINGS["symbols"]:
+                    c = candles(mt5, sym, 300)
+                    if not c: continue
+                    last_time = c["time"][-1]
+                    if st["last_bar"].get(sym) == last_time: continue     # only act once per new candle
+                    st["last_bar"][sym] = last_time; save_state(st)
+                    if my_positions(mt5, sym): continue                    # one trade per pair
+                    e20, e50 = ema(c["close"], 20), ema(c["close"], 50); a = atr(c["high"], c["low"], c["close"], 14)
+                    s = signal_at(c, len(c["close"]) - 1, e20, e50, a, SETTINGS["allow_shorts"])
+                    if not s: continue
+                    done, note = place(mt5, sym, s, info.balance)
+                    if done:
+                        say(f"{sym}: {s['side'].upper()} {done['lots']} lots at {done['price']}, stop {done['stop']:.5f}, target {done['target']:.5f}")
+                        why = explain(f"{sym} {s['side']} at {done['price']}, stop {done['stop']:.5f}, target {done['target']:.5f}. Reason: {s['reason']}")
+                        if why: say(f"Emmanuel: {why}")
+                        journal({"time": dt.datetime.now().isoformat(timespec="seconds"), "symbol": sym, "side": s["side"], "lots": done["lots"],
+                                 "price": done["price"], "stop": round(done["stop"], 5), "target": round(done["target"], 5), "reason": s["reason"], "note": why or ""})
+                    else:
+                        say(f"{sym}: signal but {note}")
+            json.dump(status, open(STATUS_FILE, "w"), indent=2)
+            time.sleep(SETTINGS["check_every_minutes"] * 60)
+        except KeyboardInterrupt:
+            say("Stopped by you. Open trades keep their stop loss and take profit in MT5."); break
+    mt5.shutdown()
+
+if __name__ == "__main__":
+    cmds = {"check": cmd_check, "scan": cmd_scan, "backtest": cmd_backtest, "run": cmd_run, "status": cmd_status}
+    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+        print(__doc__); sys.exit(0)
+    cmds[sys.argv[1]]()
