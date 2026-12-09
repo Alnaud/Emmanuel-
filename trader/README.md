@@ -48,3 +48,26 @@ Change them in `SETTINGS` at the top of `emmanuel_mt5.py`. If `check` says a pai
 ## Be honest with yourself
 
 Gemini only **explains** trades. The rules decide, and no AI reliably predicts prices. Judge this on **2+ months and 30+ demo trades**. Most retail forex traders lose money. Never move to real money unless the demo results stay good for a long time, and only with money you can afford to lose. This is a learning project, not financial advice.
+
+## Blue Guardian mode (for a cheap prop challenge, later)
+
+Add `--mode blueguardian` to any command, for example:
+
+```
+python emmanuel_mt5.py run --mode blueguardian
+```
+
+It uses safer limits than Blue Guardian's 3-Step rules, so Emmanuel stops **before** the firm would fail you:
+
+| | Blue Guardian fails you at | Emmanuel stops at |
+|---|---|---|
+| Loss in one day | 4% | **3%** |
+| Total loss | 8% | **6%** |
+| Risk per trade | – | **0.5%** |
+| Profit target | 8% per phase | **stops trading at +8%** so you can check the phase |
+
+It also counts the days with at least +0.5% profit (the firm needs 3 per phase) and keeps its own `journal_blueguardian.csv`.
+
+Safety: it still refuses real-money accounts. In this mode it only accepts a non-demo account if the MT5 server name contains "BlueGuardian".
+
+**Don't buy a challenge yet.** First run Blue Guardian mode on your OANDA demo for at least a month. If it can't pass these rules there, it won't pass them on a paid challenge.

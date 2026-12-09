@@ -19,6 +19,9 @@ Commands (type in the terminal, inside this folder):
   python emmanuel_mt5.py run         -> trade the DEMO account, checks every 5 minutes
   python emmanuel_mt5.py status      -> balance, open trades, today's result
 
+Add  --mode blueguardian  to any command to use safer limits for a Blue Guardian 3-Step challenge
+(0.5% risk per trade, stop at -3% a day / -6% total, stop when the +8% target is reached).
+
 Gemini (optional): set GEMINI_API_KEY and Emmanuel explains each trade in plain words.
 Gemini only EXPLAINS. The rules decide. (Chat AIs are not reliable price predictors.)
 
@@ -41,6 +44,20 @@ SETTINGS = {
     "magic": 240117,              # tag so Emmanuel only touches his own trades
     "gemini_model": "gemini-3.5-flash-lite",
 }
+# Modes: "demo" = your OANDA demo (default). "blueguardian" = safer limits inside Blue Guardian's
+# 3-Step rules (firm fails you at 4% daily / 8% total; Emmanuel stops earlier at 3% / 6%).
+MODES = {
+    "demo": {},
+    "blueguardian": {
+        "risk_per_trade": 0.005,      # 0.5% per trade: slower, but much harder to breach
+        "max_daily_loss": 0.03,       # firm limit 4% -> Emmanuel stops at 3%
+        "max_total_loss": 0.06,       # firm limit 8% -> Emmanuel stops at 6%
+        "profit_target": 0.08,        # phase target 8%: stop trading once reached
+        "server_hint": "blueguardian",# only allow non-demo accounts whose server name contains this
+        "min_day_profit": 0.005,      # firm needs 3+ days with at least +0.5% each (reported, not forced)
+    },
+}
+MODE = "demo"
 HERE = os.path.dirname(os.path.abspath(__file__))
 JOURNAL = os.path.join(HERE, "journal.csv")
 STATE = os.path.join(HERE, "state.json")
@@ -123,6 +140,13 @@ def lot_size(balance, entry, stop, tick_size, tick_value, vol_min, vol_max, vol_
 
 
 # ----------------------------- METATRADER -----------------------------
+def set_mode(name):
+    global MODE, JOURNAL, STATE, STATUS_FILE
+    if name not in MODES: sys.exit(f"Unknown mode '{name}'. Use: {', '.join(MODES)}")
+    MODE = name; SETTINGS.update(MODES[name])
+    if name != "demo":
+        JOURNAL = os.path.join(HERE, f"journal_{name}.csv"); STATE = os.path.join(HERE, f"state_{name}.json"); STATUS_FILE = os.path.join(HERE, f"status_{name}.json")
+
 def connect():
     try:
         import MetaTrader5 as mt5
@@ -134,8 +158,11 @@ def connect():
     if info is None:
         sys.exit("MT5 is open but not logged in to an account.")
     if info.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-        mt5.shutdown()
-        sys.exit("SAFETY STOP: this is NOT a demo account. Emmanuel only trades demo accounts.")
+        hint = SETTINGS.get("server_hint")
+        if not (hint and hint in str(info.server).lower().replace(" ", "")):
+            mt5.shutdown()
+            sys.exit("SAFETY STOP: this is NOT a demo account. Emmanuel only trades demo accounts"
+                     + (f" (or, in {MODE} mode, a server containing '{hint}')." if hint else "."))
     return mt5, info
 
 def tf(mt5):
@@ -270,20 +297,31 @@ def cmd_run():
     mt5, info = connect()
     st = load_state()
     st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {}); save_state(st)
-    say(f"Emmanuel is trading the DEMO account {info.login}. Press Ctrl+C to stop.")
+    say(f"Emmanuel is trading account {info.login} on {info.server} in {MODE} mode "
+        f"(risk {SETTINGS['risk_per_trade']:.1%}/trade, stops at -{SETTINGS['max_daily_loss']:.0%} a day, -{SETTINGS['max_total_loss']:.0%} total). Ctrl+C to stop.")
     while True:
         try:
             info = mt5.account_info()
             if info is None:
                 say("Lost connection to MT5, retrying..."); mt5.initialize(); time.sleep(30); continue
             total_dd = (st["start_balance"] - info.equity) / st["start_balance"]
-            day = today_closed_pnl(mt5) / max(info.balance, 1)
+            today = dt.date.today().isoformat()
+            if st.get("day") != today:                      # remember where each day started
+                st["day"] = today; st["day_start_equity"] = info.equity
+                st.setdefault("days", {})[today] = 0.0; save_state(st)
+            day = (info.equity - st["day_start_equity"]) / st["start_balance"]   # prop firms measure vs the starting balance
+            st["days"][today] = round(day, 4); save_state(st)
             status = {"time": dt.datetime.now().isoformat(timespec="seconds"), "balance": info.balance, "equity": info.equity,
                       "open": [{"symbol": p.symbol, "side": "buy" if p.type == 0 else "sell", "lots": p.volume, "profit": p.profit} for p in my_positions(mt5)],
                       "today_pct": day, "since_start_pct": -total_dd, "stopped": None}
             if total_dd >= SETTINGS["max_total_loss"]:
                 status["stopped"] = "total loss limit hit - Emmanuel stopped for good"; json.dump(status, open(STATUS_FILE, "w"), indent=2)
                 say(status["stopped"]); break
+            target = SETTINGS.get("profit_target")
+            if target and -total_dd >= target:
+                good_days = sum(1 for v in st["days"].values() if v >= SETTINGS.get("min_day_profit", 0))
+                status["stopped"] = f"profit target reached (+{-total_dd:.1%}) - stop and check the phase. Days with +0.5% or more: {good_days}"
+                json.dump(status, open(STATUS_FILE, "w"), indent=2); say(status["stopped"]); break
             if day <= -SETTINGS["max_daily_loss"]:
                 status["stopped"] = "daily loss limit hit - no new trades today"
             else:
@@ -314,6 +352,9 @@ def cmd_run():
 
 if __name__ == "__main__":
     cmds = {"check": cmd_check, "scan": cmd_scan, "backtest": cmd_backtest, "run": cmd_run, "status": cmd_status}
-    if len(sys.argv) < 2 or sys.argv[1] not in cmds:
+    args = sys.argv[1:]
+    if "--mode" in args:
+        i = args.index("--mode"); set_mode(args[i + 1] if i + 1 < len(args) else ""); del args[i:i + 2]
+    if not args or args[0] not in cmds:
         print(__doc__); sys.exit(0)
-    cmds[sys.argv[1]]()
+    cmds[args[0]]()
