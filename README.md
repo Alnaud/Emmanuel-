@@ -129,3 +129,44 @@ Emmanuel starts trading by himself the first time you open the app. He trades a 
 ## MetaTrader 5 trading (laptop, demo only)
 
 The `trader` folder has a Python program that connects Emmanuel's rules to MetaTrader 5 on your Windows laptop and trades your OANDA **demo** account. Setup steps are in [`trader/README.md`](trader/README.md).
+
+## Focus coach (screen time, iPhone)
+
+Emmanuel checks in every time you open TikTok or Instagram. He shows how many times you've opened them today and how much of your daily budget you've used (45 minutes to start). Then he asks you to **skip it** or **go for 5, 15 or 30 minutes**. Open **Focus** in Emmanuel to see today and the last 7 days, and to change your budget.
+
+Web apps can't see or block other apps on iPhone, so this uses two free iPhone features:
+- **Screen Time** does the real blocking.
+- **Shortcuts** tells Emmanuel when you open an app.
+
+### Step 1: Block with Screen Time (2 minutes)
+1. iPhone **Settings → Screen Time → App Limits → Add Limit**.
+2. Pick TikTok and Instagram, set a daily time (for example 45 minutes), and turn on **Block at End of Limit**.
+3. For it to really work, ask someone you trust to set your **Screen Time passcode**.
+
+### Step 2: Make the check-in automation (once per app)
+In the **Shortcuts** app:
+1. Tap **Automation** at the bottom, then **+** (or **New Automation**).
+2. Choose **App**. Tap **Choose**, pick **TikTok**, tick **Is Opened**, and choose **Run Immediately**. Tap **Next**, then **New Blank Automation**.
+3. Add these actions in this order (search each name in the action list):
+   1. **Get File from Folder**: folder **Shortcuts**, file path `emmanuel-tiktok.txt`. Turn off **Error If Not Found**.
+   2. **If**: *File* **has any value**
+      - **Get Dates from Input**: *File*
+      - **Get Time Between Dates**: from *Dates* to **Current Date**, in **Minutes**
+      - **If**: *Time Between Dates* **is less than** `15` → **Stop This Shortcut** → **End If**
+   3. **End If**
+   4. **Date** (Current Date)
+   5. **Save File**: save *Date* to **Shortcuts**, turn off **Ask Where to Save**, Subpath `emmanuel-tiktok.txt`, turn on **Overwrite If File Exists**.
+   6. **Open URLs**: `https://alnaud.github.io/Emmanuel-/focus.html?app=tiktok`
+4. Tap **Done**.
+5. Do the same for Instagram, with `emmanuel-instagram.txt` and `?app=instagram`. You can also use `youtube`, `facebook`, `x` or `snapchat`.
+
+The 15-minute wait in steps 2 and 5 matters. Opening TikTok from Emmanuel would otherwise start the automation again and bounce you back and forth.
+
+### Talking to Emmanuel about it
+- "How's my screen time today?"
+- "Set my screen time budget to 30 minutes"
+- Any other question, like "Was I on TikTok too much this week?", goes to the AI, which can see your check-ins.
+
+**Good to know**
+- The minutes are what you **chose** (5, 15 or 30), not exact usage. Screen Time in iPhone Settings has the exact numbers.
+- Check-ins are saved in the browser that opens the link (your iPhone's default browser). Ask Emmanuel about them in that same browser.

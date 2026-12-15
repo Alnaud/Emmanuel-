@@ -115,7 +115,8 @@ function systemPrompt() {
   const mem = getMemories();
   return `${PERSONALITY}\n\nCurrent date and time in Kigali: ${now}\n\n${KNOWLEDGE}` +
     (mem.length ? `\nTHINGS ARNOLD ASKED YOU TO REMEMBER\n- ${mem.join("\n- ")}\n` : "") +
-    (typeof tradingSummary === "function" ? tradingSummary() : "");
+    (typeof tradingSummary === "function" ? tradingSummary() : "") +
+    (typeof focusSummary === "function" ? focusSummary() : "");
 }
 
 async function askBrain(userText) {
@@ -167,6 +168,7 @@ async function handle(userText) {
   addMessage("user", userText);
 
   let answer = handleMemoryCommand(userText);
+  if (!answer && typeof handleFocusCommand === "function") answer = handleFocusCommand(userText);
   if (!answer && typeof handleTradingCommand === "function") {
     setStatus("Checking the trading desk...");
     try { answer = await handleTradingCommand(userText); } catch (err) { answer = "Trading desk problem: " + err.message; }
@@ -306,6 +308,7 @@ $("wakeToggle").onchange = (e) => {
 };
 $("textForm").onsubmit = (e) => { e.preventDefault(); handle($("textInput").value); $("textInput").value = ""; };
 $("settingsBtn").onclick = openSettings;
+$("focusBtn").onclick = () => { location.href = "focus.html"; };
 $("saveSettings").onclick = () => { saveSettings(); };
 $("memoryBtn").onclick = () => { renderMemory(); $("memory").showModal(); };
 $("clearMemory").onclick = () => { store.set("memories", []); renderMemory(); };

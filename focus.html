@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Emmanuel · Focus</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <section class="screen focus-screen">
+    <div class="card center" id="focusCard"></div>
+  </section>
+
+  <script src="focus.js"></script>
+  <script>
+    const card = document.getElementById("focusCard");
+    const params = new URLSearchParams(location.search);
+    const app = (params.get("app") || "").toLowerCase().trim();
+    const ideas = [
+      "Do one small task on eNkingi",
+      "Study for 25 minutes, then take a break",
+      "Drink some water and stretch",
+      "Message a seller or a friend instead",
+      "Write down tomorrow's top 3 tasks",
+      "Fix one bug or push one commit",
+      "Read 10 pages of something useful",
+    ];
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const ordinal = (n) => { const v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th")); };
+
+    function bar(used, budget) {
+      const pct = Math.min(100, Math.round((used / Math.max(1, budget)) * 100));
+      return `<div class="bar"><i style="width:${pct}%;${used > budget ? "background:var(--danger)" : ""}"></i></div>`;
+    }
+
+    function openApp(id) {
+      const a = FOCUS_SETTINGS.apps[id];
+      if (!a) { card.innerHTML = `<h2>Okay</h2><p class="muted">Go back to the app now.</p>`; return; }
+      location.href = a.open;
+      // If the app isn't installed, the link does nothing; offer the website instead
+      setTimeout(() => {
+        card.innerHTML = `<h2>Enjoy, then come back</h2>
+          <p class="muted">If ${esc(a.name)} didn't open, <a href="${a.web}">use the website</a>.</p>
+          <a class="ghost btnlink" href="index.html">Open Emmanuel</a>`;
+      }, 1200);
+    }
+
+    // ---- Check-in: opened by the Shortcuts automation ----
+    function checkIn() {
+      const name = focusAppName(app);
+      const log = focusLog();
+      // A recent "go" for this app: don't ask again (and never auto-open, to avoid loops)
+      const recent = [...log].reverse().find((e) => e.app === app && e.choice === "go" && Date.now() - e.t < e.minutes * 60000);
+      if (recent) {
+        const left = Math.ceil((recent.t + recent.minutes * 60000 - Date.now()) / 60000);
+        card.innerHTML = `<div class="logo">E</div><h2>You're still in your ${recent.minutes} minutes</h2>
+          <p class="muted">About ${left} min left on ${esc(name)}.</p>
+          <button class="primary" id="back">Back to ${esc(name)}</button>`;
+        document.getElementById("back").onclick = () => openApp(app);
+        return;
+      }
+
+      // Log once, even if the page is reloaded
+      let t = Number(params.get("t"));
+      if (!t || !log.find((e) => e.t === t)) {
+        t = logOpen(app);
+        params.set("t", t);
+        history.replaceState(null, "", "?" + params.toString());
+      }
+      const s = dayStats();
+      const opensToday = s.perApp[app] ? s.perApp[app].opens : 1;
+      const over = s.minutes >= s.budget;
+      const idea = ideas[Math.floor(Math.random() * ideas.length)];
+
+      card.innerHTML = `<div class="logo">E</div>
+        <h2>Hey Arnold, ${esc(name)} again?</h2>
+        <p class="muted">That's the ${ordinal(opensToday)} time today.
+          You've planned ${s.minutes} of your ${s.budget} minutes.</p>
+        ${bar(s.minutes, s.budget)}
+        ${over ? `<p class="error">You've used your whole budget for today.</p>` : ""}
+        <p>Instead: <b>${esc(idea)}</b></p>
+        <button class="primary" id="skip">Skip it, back to work</button>
+        <p class="muted tiny">Or go for a set time:</p>
+        <div class="row wrap focus-times">
+          ${[5, 15, 30].map((m) => `<button class="ghost" data-m="${m}">${m} min</button>`).join("")}
+        </div>`;
+
+      document.getElementById("skip").onclick = () => {
+        setChoice(t, "skip");
+        const d = dayStats();
+        card.innerHTML = `<div class="logo">E</div><h2>Proud of you 💪</h2>
+          <p class="muted">That's ${d.skips} skip${d.skips === 1 ? "" : "s"} today. ${esc(idea)}.</p>
+          <a class="primary btnlink" href="index.html">Talk to Emmanuel</a>`;
+      };
+      card.querySelectorAll("[data-m]").forEach((b) => {
+        b.onclick = () => {
+          const m = Number(b.dataset.m);
+          if (over && b.dataset.sure !== "1") {
+            b.dataset.sure = "1";
+            b.textContent = `Sure? ${m} min`;
+            b.classList.add("danger");
+            return;
+          }
+          setChoice(t, "go", m);
+          openApp(app);
+        };
+      });
+    }
+
+    // ---- Dashboard: focus.html with no app ----
+    function dashboard() {
+      const s = dayStats();
+      const week = weekStats();
+      const maxMin = Math.max(s.budget, ...week.map((d) => d.minutes));
+      const apps = Object.entries(s.perApp)
+        .sort((a, b) => b[1].opens - a[1].opens)
+        .map(([id, a]) => `<li>${esc(focusAppName(id))}: ${a.opens} open${a.opens === 1 ? "" : "s"}, ${a.minutes} min, ${a.skips} skipped</li>`)
+        .join("") || `<li class="muted">No check-ins yet today.</li>`;
+      card.innerHTML = `<div class="logo">E</div><h2>Your screen time</h2>
+        <p class="muted">${esc(focusReport())}</p>
+        ${bar(s.minutes, s.budget)}
+        <ul class="tlist" style="text-align:left">${apps}</ul>
+        <h3 style="margin:6px 0 0;font-size:14px;text-align:left">Last 7 days (planned minutes)</h3>
+        <div class="week">${week.map((d) => `<div><i style="height:${Math.round((d.minutes / Math.max(1, maxMin)) * 100)}%;${d.minutes > d.budget ? "background:var(--danger)" : ""}"></i><span>${new Date(d.day + "T12:00").toLocaleDateString("en-GB", { weekday: "short" })}</span></div>`).join("")}</div>
+        <label style="text-align:left;font-size:14px">Daily budget (minutes)
+          <input id="budget" type="number" min="0" max="600" value="${s.budget}" /></label>
+        <div class="row end"><a class="ghost btnlink" href="index.html">Back to Emmanuel</a><button class="primary" id="saveBudget">Save</button></div>`;
+      document.getElementById("saveBudget").onclick = () => {
+        fstore.set("budget", Math.max(0, Number(document.getElementById("budget").value) || 0));
+        dashboard();
+      };
+    }
+
+    if (app) checkIn(); else dashboard();
+  </script>
+</body>
+</html>
