@@ -17,24 +17,40 @@ This small program runs on your **Windows laptop** next to MetaTrader 5. It read
    ```
    Close the terminal and open a new one after this.
 
-## Every time
+## Make him fully automatic (do this once)
 
-Keep **MetaTrader 5 open and logged in** to your OANDA demo account. Then, in the terminal:
+1. **In MetaTrader 5:** log in to your OANDA demo with **"Save password" ticked**. Go to **Tools → Options → Expert Advisors**, tick **Allow algorithmic trading**, and make sure the **Algo Trading** button at the top is green.
+2. **Test first.** In the `trader` folder terminal, run `python emmanuel_mt5.py check`, then `python emmanuel_mt5.py backtest`.
+3. **Turn on autostart:** double-click **`autostart_on.bat`**. From now on, Emmanuel starts by himself 2 minutes after you sign in to Windows. He opens MetaTrader 5 if it's closed.
+4. **Start him now:** double-click **`start_emmanuel.bat`**. A black window opens. Leave it open (you can minimise it). If he ever stops, it restarts him after 2 minutes.
+
+To stop him: close the black window. To stop autostart: double-click `autostart_off.bat`.
+
+**What he does on his own:**
+- Opens new trades only in the **London session, 07:00–16:00 UTC (09:00–18:00 Kigali time)**. Open trades still close at their stop loss or take profit at any hour, because MT5 holds them on OANDA's server.
+- Keeps the laptop from going to sleep while he runs (the screen can still switch off).
+- If the internet drops or MT5 hiccups, he writes it in `errors.log`, waits a minute, and carries on.
+- Forex is closed on weekends, so he just waits.
+
+**The one limit:** he runs on the laptop, so **the laptop must be on and online**. If it's off or offline, he can't open new trades. Trades that are already open are still protected, because the stop loss and take profit live on OANDA's server. To run 24/7 without your laptop you'd need a cloud computer (a Windows VPS, about $10–15 a month). That's only worth paying for after the demo proves itself.
+
+## Manual commands
 
 | Command | What it does |
 |---|---|
-| `python emmanuel_mt5.py check` | Is MT5 connected? Are the pairs found? **Run this first.** |
-| `python emmanuel_mt5.py backtest` | How the rules did on the last ~3000 hours of data |
+| `python emmanuel_mt5.py check` | Is MT5 connected? Are the pairs found? |
+| `python emmanuel_mt5.py backtest` | How the rules did on the last ~3000 hours (London hours only) |
 | `python emmanuel_mt5.py scan` | Any signals right now? (no trading) |
-| `python emmanuel_mt5.py run` | Trade the demo account. Leave the window open. Ctrl+C stops it. |
+| `python emmanuel_mt5.py run` | Trade the demo account in this window |
 | `python emmanuel_mt5.py status` | Balance, open trades, today's result |
 
-In MetaTrader, go to **Tools → Options → Expert Advisors** and tick **Allow algorithmic trading**, and make sure the **Algo Trading** button at the top is green. Otherwise MT5 refuses the orders.
+To trade all day instead of London only, set `"trade_hours_utc": None` in `SETTINGS`.
 
 ## The rules (same as the practice desk in the app)
 
 - 1-hour candles on EURUSD, GBPUSD, USDJPY and Gold (XAUUSD)
 - Trade with the trend (EMA20 vs EMA50), enter when price bounces back through EMA20
+- New trades only 07:00–16:00 UTC (London session)
 - Stop loss 2 × ATR, take profit 2 × the risk, **risk 1% per trade**, one trade per pair
 - No new trades after **−5% in a day**; stops for good at **−10%** from the start
 

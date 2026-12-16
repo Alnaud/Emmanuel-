@@ -27,7 +27,7 @@ Gemini only EXPLAINS. The rules decide. (Chat AIs are not reliable price predict
 
 This is a learning tool, not financial advice. It refuses to run on a real-money account.
 """
-import csv, datetime as dt, json, os, sys, time
+import csv, datetime as dt, json, os, sys, time, traceback
 
 # ----------------------------- SETTINGS -----------------------------
 SETTINGS = {
@@ -41,6 +41,8 @@ SETTINGS = {
     "max_total_loss": 0.10,       # stop completely after -10% from the starting balance
     "allow_shorts": True,         # forex can go down too: mirror rule for downtrends
     "check_every_minutes": 5,
+    "trade_hours_utc": (7, 16),   # London session: only OPEN new trades 07:00-16:00 UTC (09:00-18:00 Kigali).
+                                  # Open trades still close by their stop/target at any hour. None = trade all day.
     "magic": 240117,              # tag so Emmanuel only touches his own trades
     "gemini_model": "gemini-3.5-flash-lite",
 }
@@ -104,7 +106,7 @@ def exit_for(pos, high, low):
         if low <= pos["target"]: return pos["target"], "take profit"
     return None
 
-def backtest_candles(c, start_balance=1000.0, spread=0.0):
+def backtest_candles(c, start_balance=1000.0, spread=0.0, server_offset_h=None):
     """Risk-based backtest in R units (1R = the amount risked). Spread is subtracted on entry."""
     closes = c["close"]; e20 = ema(closes, SETTINGS["ema_fast"]); e50 = ema(closes, SETTINGS["ema_slow"])
     a = atr(c["high"], c["low"], closes, SETTINGS["atr_period"])
@@ -121,6 +123,9 @@ def backtest_candles(c, start_balance=1000.0, spread=0.0):
                 peak = max(peak, bal); maxdd = max(maxdd, (peak - bal) / peak)
                 pos = None
             continue
+        if server_offset_h is not None and "time" in c:
+            close_utc = dt.datetime.fromtimestamp(c["time"][i] + 3600 - server_offset_h * 3600, dt.timezone.utc)
+            if not in_session(close_utc.hour): continue
         s = signal_at(c, i, e20, e50, a, SETTINGS["allow_shorts"])
         if s: pos = dict(s, risk=abs(s["entry"] - s["stop"]))
     wins = sum(1 for t in trades if t["r"] > 0)
@@ -137,6 +142,13 @@ def lot_size(balance, entry, stop, tick_size, tick_value, vol_min, vol_max, vol_
     lots = int(lots / vol_step + 1e-9) * vol_step         # round DOWN to the broker's step
     if lots < vol_min: return 0.0                    # too risky even at the smallest size -> skip
     return round(min(lots, vol_max), 2)
+
+
+def in_session(hour_utc):
+    hrs = SETTINGS.get("trade_hours_utc")
+    if not hrs: return True
+    start, end = hrs
+    return start <= hour_utc < end if start < end else (hour_utc >= start or hour_utc < end)
 
 
 # ----------------------------- METATRADER -----------------------------
@@ -164,6 +176,24 @@ def connect():
             sys.exit("SAFETY STOP: this is NOT a demo account. Emmanuel only trades demo accounts"
                      + (f" (or, in {MODE} mode, a server containing '{hint}')." if hint else "."))
     return mt5, info
+
+def server_offset_hours(mt5):
+    """MT5 candle times are in the broker's server time. Estimate its UTC offset from a fresh price."""
+    for sym in SETTINGS["symbols"]:
+        t = mt5.symbol_info_tick(sym)
+        if t and abs(t.time - time.time()) < 4 * 3600 + 600:   # only trust a recent price
+            off = round((t.time - time.time()) / 3600)
+            if abs(off) <= 3: return off
+    return 2   # most MT5 servers run on GMT+2 (GMT+3 in summer)
+
+def keep_awake(on=True):
+    """Stop Windows from sleeping while Emmanuel runs (no admin needed). The screen may still turn off."""
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if on else 0))
+    except Exception:
+        pass
 
 def tf(mt5):
     return {"M15": mt5.TIMEFRAME_M15, "H1": mt5.TIMEFRAME_H1, "H4": mt5.TIMEFRAME_H4, "D1": mt5.TIMEFRAME_D1}[SETTINGS["timeframe"]]
@@ -267,13 +297,16 @@ def cmd_scan():
 
 def cmd_backtest():
     mt5, info = connect()
-    say("Backtest on the last ~3000 one-hour candles per pair (includes the spread, not swaps).")
+    off = server_offset_hours(mt5)
+    hrs = SETTINGS.get("trade_hours_utc")
+    say("Backtest on the last ~3000 one-hour candles per pair (includes the spread, not swaps)"
+        + (f", new trades only {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC (server assumed UTC{off:+d})." if hrs else "."))
     total_r = 0
     for sym in SETTINGS["symbols"]:
         c = candles(mt5, sym, 3000); si = mt5.symbol_info(sym)
         if not c or si is None: say(f"{sym}: no data"); continue
         spread = si.spread * si.point
-        r = backtest_candles(c, 1000.0, spread)
+        r = backtest_candles(c, 1000.0, spread, off if hrs else None)
         total_r += r["total_r"]
         say(f"{sym}: {r['trades']} trades, win rate {r['win_rate']:.0%}, return {r['return_pct']:+.1%}, "
             f"worst drop {r['max_drawdown']:.1%}, total {r['total_r']:+.1f}R")
@@ -297,8 +330,11 @@ def cmd_run():
     mt5, info = connect()
     st = load_state()
     st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {}); save_state(st)
+    keep_awake(True)
+    hrs = SETTINGS.get("trade_hours_utc")
     say(f"Emmanuel is trading account {info.login} on {info.server} in {MODE} mode "
-        f"(risk {SETTINGS['risk_per_trade']:.1%}/trade, stops at -{SETTINGS['max_daily_loss']:.0%} a day, -{SETTINGS['max_total_loss']:.0%} total). Ctrl+C to stop.")
+        f"(risk {SETTINGS['risk_per_trade']:.1%}/trade, stops at -{SETTINGS['max_daily_loss']:.0%} a day, -{SETTINGS['max_total_loss']:.0%} total"
+        + (f", new trades {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC" if hrs else "") + "). Ctrl+C to stop.")
     while True:
         try:
             info = mt5.account_info()
@@ -324,6 +360,8 @@ def cmd_run():
                 json.dump(status, open(STATUS_FILE, "w"), indent=2); say(status["stopped"]); break
             if day <= -SETTINGS["max_daily_loss"]:
                 status["stopped"] = "daily loss limit hit - no new trades today"
+            elif not in_session(dt.datetime.now(dt.timezone.utc).hour):
+                status["waiting"] = "outside trading hours - watching open trades only"
             else:
                 for sym in SETTINGS["symbols"]:
                     c = candles(mt5, sym, 300)
@@ -348,6 +386,15 @@ def cmd_run():
             time.sleep(SETTINGS["check_every_minutes"] * 60)
         except KeyboardInterrupt:
             say("Stopped by you. Open trades keep their stop loss and take profit in MT5."); break
+        except Exception:
+            # Never die on a hiccup (internet drop, MT5 restart...). Log it, wait, reconnect, carry on.
+            with open(os.path.join(HERE, "errors.log"), "a") as f:
+                f.write(f"--- {dt.datetime.now().isoformat(timespec='seconds')}\n{traceback.format_exc()}\n")
+            say("Something went wrong (saved in errors.log). Retrying in 1 minute...")
+            time.sleep(60)
+            try: mt5.initialize()
+            except Exception: pass
+    keep_awake(False)
     mt5.shutdown()
 
 if __name__ == "__main__":
