@@ -41,8 +41,9 @@ SETTINGS = {
     "max_total_loss": 0.10,       # stop completely after -10% from the starting balance
     "allow_shorts": True,         # forex can go down too: mirror rule for downtrends
     "check_every_minutes": 5,
-    "trade_hours_utc": (7, 16),   # London session: only OPEN new trades 07:00-16:00 UTC (09:00-18:00 Kigali).
-                                  # Open trades still close by their stop/target at any hour. None = trade all day.
+    "trade_hours_utc": None,      # None = all sessions (Tokyo, London, New York). (7, 16) = London only.
+    "skip_hours_utc": (21, 22),   # skip the daily rollover (21:00-23:00 UTC = 23:00-01:00 Kigali): spreads jump then.
+                                  # Open trades still close by their stop/target at any hour.
     "magic": 240117,              # tag so Emmanuel only touches his own trades
     "gemini_model": "gemini-3.5-flash-lite",
 }
@@ -145,6 +146,7 @@ def lot_size(balance, entry, stop, tick_size, tick_value, vol_min, vol_max, vol_
 
 
 def in_session(hour_utc):
+    if hour_utc in (SETTINGS.get("skip_hours_utc") or ()): return False
     hrs = SETTINGS.get("trade_hours_utc")
     if not hrs: return True
     start, end = hrs
@@ -299,18 +301,21 @@ def cmd_backtest():
     mt5, info = connect()
     off = server_offset_hours(mt5)
     hrs = SETTINGS.get("trade_hours_utc")
-    say("Backtest on the last ~3000 one-hour candles per pair (includes the spread, not swaps)"
-        + (f", new trades only {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC (server assumed UTC{off:+d})." if hrs else "."))
-    total_r = 0
+    say("Backtest on the last ~3000 one-hour candles per pair (includes the spread, not swaps)."
+        + (f" New trades {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC." if hrs else " All sessions, rollover hours skipped."))
+    total_r = 0; london_r = 0
     for sym in SETTINGS["symbols"]:
         c = candles(mt5, sym, 3000); si = mt5.symbol_info(sym)
         if not c or si is None: say(f"{sym}: no data"); continue
         spread = si.spread * si.point
-        r = backtest_candles(c, 1000.0, spread, off if hrs else None)
+        r = backtest_candles(c, 1000.0, spread, off)
         total_r += r["total_r"]
+        saved = SETTINGS["trade_hours_utc"]; SETTINGS["trade_hours_utc"] = (7, 16)
+        london_r += backtest_candles(c, 1000.0, spread, off)["total_r"]; SETTINGS["trade_hours_utc"] = saved
         say(f"{sym}: {r['trades']} trades, win rate {r['win_rate']:.0%}, return {r['return_pct']:+.1%}, "
             f"worst drop {r['max_drawdown']:.1%}, total {r['total_r']:+.1f}R")
     say(f"All pairs together: {total_r:+.1f}R (1R = the 1% you risk per trade).")
+    if not hrs: say(f"For comparison, London session only would have made {london_r:+.1f}R.")
     say("Past results don't guarantee anything. Judge it on months of DEMO trading too.")
     mt5.shutdown()
 
@@ -331,10 +336,10 @@ def cmd_run():
     st = load_state()
     st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {}); save_state(st)
     keep_awake(True)
-    hrs = SETTINGS.get("trade_hours_utc")
+    hrs = SETTINGS.get("trade_hours_utc") or (0, 24)
     say(f"Emmanuel is trading account {info.login} on {info.server} in {MODE} mode "
         f"(risk {SETTINGS['risk_per_trade']:.1%}/trade, stops at -{SETTINGS['max_daily_loss']:.0%} a day, -{SETTINGS['max_total_loss']:.0%} total"
-        + (f", new trades {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC" if hrs else "") + "). Ctrl+C to stop.")
+        + (", all sessions" if hrs == (0, 24) else f", new trades {hrs[0]:02d}:00-{hrs[1]:02d}:00 UTC") + "). Ctrl+C to stop.")
     while True:
         try:
             info = mt5.account_info()

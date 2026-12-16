@@ -27,7 +27,7 @@ This small program runs on your **Windows laptop** next to MetaTrader 5. It read
 To stop him: close the black window. To stop autostart: double-click `autostart_off.bat`.
 
 **What he does on his own:**
-- Opens new trades only in the **London session, 07:00–16:00 UTC (09:00–18:00 Kigali time)**. Open trades still close at their stop loss or take profit at any hour, because MT5 holds them on OANDA's server.
+- Trades **all sessions**: Tokyo, London and New York. He only skips the daily rollover, 23:00–01:00 Kigali time, when spreads jump. Open trades still close at their stop loss or take profit at any hour, because MT5 holds them on OANDA's server.
 - Keeps the laptop from going to sleep while he runs (the screen can still switch off).
 - If the internet drops or MT5 hiccups, he writes it in `errors.log`, waits a minute, and carries on.
 - Forex is closed on weekends, so he just waits.
@@ -39,18 +39,18 @@ To stop him: close the black window. To stop autostart: double-click `autostart_
 | Command | What it does |
 |---|---|
 | `python emmanuel_mt5.py check` | Is MT5 connected? Are the pairs found? |
-| `python emmanuel_mt5.py backtest` | How the rules did on the last ~3000 hours (London hours only) |
+| `python emmanuel_mt5.py backtest` | How the rules did on the last ~3000 hours, compared with London only |
 | `python emmanuel_mt5.py scan` | Any signals right now? (no trading) |
 | `python emmanuel_mt5.py run` | Trade the demo account in this window |
 | `python emmanuel_mt5.py status` | Balance, open trades, today's result |
 
-To trade all day instead of London only, set `"trade_hours_utc": None` in `SETTINGS`.
+To trade the London session only, set `"trade_hours_utc": (7, 16)` in `SETTINGS`.
 
 ## The rules (same as the practice desk in the app)
 
 - 1-hour candles on EURUSD, GBPUSD, USDJPY and Gold (XAUUSD)
 - Trade with the trend (EMA20 vs EMA50), enter when price bounces back through EMA20
-- New trades only 07:00–16:00 UTC (London session)
+- All sessions, skipping the daily rollover (21:00–23:00 UTC)
 - Stop loss 2 × ATR, take profit 2 × the risk, **risk 1% per trade**, one trade per pair
 - No new trades after **−5% in a day**; stops for good at **−10%** from the start
 
