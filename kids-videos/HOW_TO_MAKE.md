@@ -1,0 +1,36 @@
+# Zuba Stories – daily episode recipe
+
+Every evening a scheduled Claude run makes ONE new episode and drops it into the
+**Emmanuel uploads** Google Drive folder (`1RwV0gII3O3TaS01sFRdodJ5hRRQTXFWf`,
+owner mugishaarnold12@gmail.com). The GitHub workflow `youtube-upload.yml`
+posts it to YouTube at 20:17 Kigali time (as private; Arnold makes it public).
+
+## Rules for every episode
+- **Audience:** small kids (3–7). Funny, warm, slapstick, a tiny lesson at the end.
+- **Style:** colourful "chubby stickman" 2D, bright backgrounds, big pop-up captions
+  (Fredoka font), sound effects + cheerful music. No voiceover.
+- **Format:** 1080x1920, 30 fps, 35–55 seconds (YouTube Short), H.264 + AAC.
+- **Copyright:** NEVER use Disney, Cocomelon, or any other company's characters,
+  songs, or stories. Allowed: our own characters, public-domain fables (Aesop etc.),
+  traditional Rwandan folktales (e.g. Bakame the hare) told in our own words.
+- **Kinyarwanda:** only use words/phrases you are sure are correct
+  (e.g. Muraho, Yego, Igitoki). When unsure, keep it English.
+- **Recurring cast:** Zuba (orange stickman, brown hair puffs, blue shoes).
+  Add new characters as needed (Bakame the hare, Zuba's friend Kami, etc.) and
+  keep them looking the same in later episodes (put shared drawing code in `common.py`).
+- Check 6–10 stills at full size before the full render; render once.
+
+## Steps
+1. Pick the next unmade idea from `EPISODES.md` (or invent one if the list is empty).
+2. Copy `episodes/ep01_last_banana.py` (+ `_audio.py`) as a starting point to
+   `episodes/epNN_<slug>.py`; write the new story timeline, drawings and sound cues.
+3. Render: `python3 epNN.py scene partA 0 X` and `partB X END` in parallel, make
+   audio, concat with `-c copy`, add audio with `-c:v copy`.
+4. Write `epNN-<slug>.json` with title (≤100 chars, ends with `#Shorts`),
+   funny description with hashtags, tags list, `"made_for_kids": true`.
+5. Upload BOTH files (same base name) into the Drive folder above.
+6. Tick the episode in `EPISODES.md` (date + title), commit the episode code, push to main.
+7. Send Arnold the video and a one-line summary.
+
+Python deps: `pip install --break-system-packages cairocffi opencv-python-headless pillow numpy`, plus ffmpeg.
+Font: Fredoka (SIL Open Font License) – `Fredoka.ttf` in this folder.

@@ -1,0 +1,419 @@
+import math, subprocess, sys, os
+import numpy as np
+import cairocffi as cairo
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, FPS = 1080, 1920, 30
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Fredoka.ttf")
+
+# ---------- timeline ----------
+T_TITLE = 4.0
+T_INTRO = 4.5
+T_COUNT = 3.6
+N = 10
+T_END = 6.0
+COUNT_START = T_TITLE + T_INTRO
+END_START = COUNT_START + N * T_COUNT
+TOTAL = END_START + T_END
+FALL = 0.8  # seconds for banana to fall
+
+NUMS = [("One", "Rimwe"), ("Two", "Kabiri"), ("Three", "Gatatu"), ("Four", "Kane"),
+        ("Five", "Gatanu"), ("Six", "Gatandatu"), ("Seven", "Karindwi"),
+        ("Eight", "Umunani"), ("Nine", "Icyenda"), ("Ten", "Icumi")]
+
+ORANGE = (1.0, 0.55, 0.1)
+INK = (0.18, 0.12, 0.25)
+
+# ---------- text helpers (Pillow -> cairo surface) ----------
+_cache = {}
+def text_surface(txt, size, fill=(255, 255, 255), stroke=(46, 31, 64), sw=10, weight=700):
+    key = (txt, size, fill, stroke, sw, weight)
+    if key in _cache:
+        return _cache[key]
+    f = ImageFont.truetype(FONT, size)
+    try:
+        f.set_variation_by_axes([100, weight])
+    except Exception:
+        pass
+    l, t, r, b = f.getbbox(txt, stroke_width=sw)
+    im = Image.new("RGBA", (r - l + 8, b - t + 8), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.text((4 - l, 4 - t), txt, font=f, fill=fill + (255,), stroke_width=sw, stroke_fill=stroke + (255,))
+    a = np.asarray(im).astype(np.uint16)
+    al = a[..., 3:4]
+    pm = (a[..., :3] * al // 255).astype(np.uint8)
+    bgra = np.dstack([pm[..., 2], pm[..., 1], pm[..., 0], a[..., 3].astype(np.uint8)])
+    bgra = np.ascontiguousarray(bgra)
+    h, w = bgra.shape[:2]
+    stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_ARGB32, w)
+    buf = np.zeros((h, stride // 4, 4), np.uint8)
+    buf[:, :w] = bgra
+    surf = cairo.ImageSurface.create_for_data(memoryview(buf.reshape(-1)), cairo.FORMAT_ARGB32, w, h, stride)
+    _cache[key] = (surf, w, h, buf)
+    return _cache[key]
+
+def draw_text(ctx, txt, cx, cy, size, scale=1.0, alpha=1.0, **kw):
+    if scale <= 0.01 or alpha <= 0.01:
+        return
+    surf, w, h, _ = text_surface(txt, size, **kw)
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(scale, scale)
+    ctx.set_source_surface(surf, -w / 2, -h / 2)
+    ctx.paint_with_alpha(alpha)
+    ctx.restore()
+
+# ---------- easing ----------
+def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
+def ease_out_back(x):
+    x = clamp(x); c1 = 1.70158; c3 = c1 + 1
+    return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+def ease_in_out(x):
+    x = clamp(x); return x * x * (3 - 2 * x)
+def pop(t, dur=0.35):
+    return ease_out_back(t / dur) if t > 0 else 0.0
+
+# ---------- static background ----------
+def make_background():
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c = cairo.Context(s)
+    g = cairo.LinearGradient(0, 0, 0, 1500)
+    g.add_color_stop_rgb(0, 0.45, 0.78, 1.0)
+    g.add_color_stop_rgb(1, 0.82, 0.94, 1.0)
+    c.set_source(g); c.paint()
+    # clouds
+    for (x, y, sc) in [(820, 820, 1.0), (180, 1120, 0.7), (900, 1180, 0.6)]:
+        c.set_source_rgb(1, 1, 1)
+        for dx, dy, r in [(-60, 10, 45), (0, -15, 60), (60, 10, 45), (0, 20, 45)]:
+            c.arc(x + dx * sc, y + dy * sc, r * sc, 0, 2 * math.pi); c.fill()
+    # back hill
+    c.set_source_rgb(0.47, 0.8, 0.35)
+    c.move_to(0, 1380); c.curve_to(300, 1250, 700, 1300, 1080, 1220); c.line_to(1080, H); c.line_to(0, H); c.fill()
+    # front ground
+    c.set_source_rgb(0.33, 0.7, 0.25)
+    c.move_to(0, 1500); c.curve_to(350, 1460, 750, 1480, 1080, 1450); c.line_to(1080, H); c.line_to(0, H); c.fill()
+    # grass tufts
+    c.set_source_rgb(0.25, 0.58, 0.18); c.set_line_width(6); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for gx in range(40, 1080, 95):
+        gy = 1560 + (gx * 37 % 60)
+        for a in (-0.4, 0, 0.4):
+            c.move_to(gx, gy); c.line_to(gx + 30 * math.sin(a), gy - 30 * math.cos(a)); c.stroke()
+    # little flowers
+    for i, fx in enumerate(range(90, 1080, 210)):
+        fy = 1640 + (i * 53 % 80)
+        col = [(1, 0.4, 0.6), (1, 0.9, 0.2), (0.7, 0.5, 1.0)][i % 3]
+        c.set_source_rgb(*col)
+        for k in range(5):
+            a = k * 2 * math.pi / 5
+            c.arc(fx + 14 * math.cos(a), fy + 14 * math.sin(a), 10, 0, 2 * math.pi); c.fill()
+        c.set_source_rgb(1, 0.85, 0.3); c.arc(fx, fy, 8, 0, 2 * math.pi); c.fill()
+    # banana tree trunk
+    c.set_source_rgb(0.55, 0.42, 0.22)
+    c.move_to(230, 1520); c.curve_to(240, 1250, 260, 1050, 275, 860)
+    c.line_to(345, 860); c.curve_to(340, 1050, 330, 1250, 330, 1520); c.close_path(); c.fill()
+    c.set_source_rgb(0.45, 0.33, 0.16); c.set_line_width(5)
+    for yy in range(920, 1500, 70):
+        c.move_to(250, yy); c.curve_to(280, yy + 15, 300, yy + 15, 330, yy); c.stroke()
+    # leaves
+    def leaf(ang, length, col):
+        c.save(); c.translate(310, 870); c.rotate(ang)
+        c.set_source_rgb(*col)
+        c.move_to(0, 0); c.curve_to(length * 0.3, -110, length * 0.8, -90, length, 10)
+        c.curve_to(length * 0.7, 40, length * 0.3, 40, 0, 0); c.fill()
+        c.set_source_rgb(0.15, 0.45, 0.12); c.set_line_width(5)
+        c.move_to(0, 0); c.curve_to(length * 0.4, -40, length * 0.7, -30, length, 10); c.stroke()
+        c.restore()
+    for ang, ln, col in [(-2.6, 330, (0.2, 0.62, 0.2)), (-0.5, 340, (0.2, 0.62, 0.2)),
+                         (-1.9, 300, (0.28, 0.72, 0.25)), (-1.2, 310, (0.28, 0.72, 0.25)),
+                         (-3.0, 260, (0.24, 0.66, 0.22)), (-0.1, 260, (0.24, 0.66, 0.22))]:
+        leaf(ang, ln, col)
+    # banana stalk
+    s.flush()
+    return s
+
+# ---------- shapes ----------
+def banana(c, x, y, ang=0.0, sc=1.0):
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc)
+    c.move_to(-55, -10)
+    c.curve_to(-30, 40, 30, 40, 55, -10)
+    c.curve_to(30, 15, -30, 15, -55, -10)
+    c.close_path()
+    c.set_source_rgb(1.0, 0.86, 0.15); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(5); c.set_line_join(cairo.LINE_JOIN_ROUND); c.stroke()
+    c.set_source_rgb(0.4, 0.3, 0.1)
+    c.arc(-55, -10, 6, 0, 2 * math.pi); c.fill()
+    c.arc(55, -10, 6, 0, 2 * math.pi); c.fill()
+    c.restore()
+
+# bunch positions on tree (relative to tree), basket stack positions
+BUNCH = [(400 + ((i % 2) * 2 - 1) * 45, 960 + (i // 2) * 34, ((i % 2) * 2 - 1) * 0.5) for i in range(N)]
+BASKET_X, BASKET_Y = 790, 1440
+STACK = []
+for i in range(N):
+    row = i // 4 if i < 8 else 2
+    col = i % 4 if i < 8 else i - 8
+    per = 4 if i < 8 else 2
+    sx = BASKET_X + (col - (per - 1) / 2) * 62
+    sy = BASKET_Y - 40 - row * 32
+    STACK.append((sx, sy, -0.15 + 0.1 * col))
+
+def basket_back(c):
+    c.set_source_rgb(0.62, 0.38, 0.15)
+    c.save(); c.translate(BASKET_X, BASKET_Y - 40); c.scale(1, 0.3)
+    c.arc(0, 0, 150, 0, 2 * math.pi); c.restore(); c.fill()
+
+def basket_front(c):
+    x, y = BASKET_X, BASKET_Y
+    c.move_to(x - 155, y - 40); c.line_to(x + 155, y - 40); c.line_to(x + 120, y + 70)
+    c.line_to(x - 120, y + 70); c.close_path()
+    c.set_source_rgb(0.82, 0.55, 0.25); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.set_source_rgb(0.65, 0.4, 0.15); c.set_line_width(5)
+    for k in range(1, 3):
+        yy = y - 40 + k * 37
+        c.move_to(x - 155 + k * 12, yy); c.line_to(x + 155 - k * 12, yy); c.stroke()
+    c.set_source_rgb(0.9, 0.62, 0.3)
+    c.save(); c.translate(x, y - 40); c.scale(1, 0.18)
+    c.arc(0, 0, 158, math.pi, 2 * math.pi); c.restore()
+    c.set_line_width(14); c.stroke()
+
+def zuba(c, x, feet_y, t, pose="stand", jump=0.0, look=0.0):
+    """Chubby colourful stickman. pose: stand, wave, cheer, dance"""
+    c.save()
+    bob = math.sin(t * 2 * math.pi * 1.2) * 4
+    y = feet_y - jump
+    hip = (x, y - 150)
+    neck = (x, y - 300 + bob)
+    head_c = (x, y - 390 + bob)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    def limb(pts, col=ORANGE):
+        c.move_to(*pts[0])
+        for p in pts[1:]: c.line_to(*p)
+        c.set_source_rgb(*INK); c.set_line_width(34); c.stroke_preserve()
+        c.set_source_rgb(*col); c.set_line_width(22); c.stroke()
+    # legs
+    if pose == "dance":
+        k = math.sin(t * 2 * math.pi * 2)
+        lfoot = (x - 60 - 20 * k, y); rfoot = (x + 60 - 20 * k, y - max(0, 30 * k))
+    elif jump > 1:
+        lfoot = (x - 50, y - 20); rfoot = (x + 50, y - 20)
+    else:
+        lfoot = (x - 55, y); rfoot = (x + 55, y)
+    limb([lfoot, ((lfoot[0] + hip[0]) / 2 - 5, (lfoot[1] + hip[1]) / 2), hip])
+    limb([rfoot, ((rfoot[0] + hip[0]) / 2 + 5, (rfoot[1] + hip[1]) / 2), hip])
+    # shoes
+    c.set_source_rgb(0.2, 0.45, 0.95)
+    for f, d in ((lfoot, -1), (rfoot, 1)):
+        c.save(); c.translate(f[0] + d * 12, f[1] + 4); c.scale(1.5, 1)
+        c.arc(0, 0, 17, 0, 2 * math.pi); c.restore(); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(4); c.stroke(); c.set_source_rgb(0.2, 0.45, 0.95)
+    # body (thick)
+    c.move_to(*hip); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(64); c.stroke_preserve()
+    c.set_source_rgb(*ORANGE); c.set_line_width(50); c.stroke()
+    # arms
+    sh = (x, neck[1] + 30)
+    if pose == "wave":
+        w = math.sin(t * 2 * math.pi * 2.5) * 0.5
+        rhand = (sh[0] + 120 + 50 * math.sin(w), sh[1] - 140)
+        relb = (sh[0] + 100, sh[1] - 40)
+        lhand = (sh[0] - 90, sh[1] + 110); lelb = (sh[0] - 70, sh[1] + 50)
+    elif pose == "cheer":
+        w = math.sin(t * 2 * math.pi * 3) * 15
+        rhand = (sh[0] + 110 + w, sh[1] - 160); relb = (sh[0] + 90, sh[1] - 60)
+        lhand = (sh[0] - 110 - w, sh[1] - 160); lelb = (sh[0] - 90, sh[1] - 60)
+    elif pose == "dance":
+        k = math.sin(t * 2 * math.pi * 2)
+        rhand = (sh[0] + 130, sh[1] - 60 - 90 * k); relb = (sh[0] + 80, sh[1] - 10)
+        lhand = (sh[0] - 130, sh[1] - 60 + 90 * k); lelb = (sh[0] - 80, sh[1] - 10)
+    elif pose == "point":
+        rhand = (sh[0] + 150, sh[1] - 120); relb = (sh[0] + 85, sh[1] - 50)
+        lhand = (sh[0] - 90, sh[1] + 110); lelb = (sh[0] - 70, sh[1] + 50)
+    else:
+        rhand = (sh[0] + 90, sh[1] + 110); relb = (sh[0] + 70, sh[1] + 50)
+        lhand = (sh[0] - 90, sh[1] + 110); lelb = (sh[0] - 70, sh[1] + 50)
+    limb([sh, lelb, lhand]); limb([sh, relb, rhand])
+    for hnd in (lhand, rhand):
+        c.arc(*hnd, 20, 0, 2 * math.pi); c.set_source_rgb(*ORANGE); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    # head
+    hx, hy = head_c
+    c.arc(hx, hy, 105, 0, 2 * math.pi)
+    c.set_source_rgb(1.0, 0.72, 0.35); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(8); c.stroke()
+    # hair puffs
+    c.set_source_rgb(0.25, 0.15, 0.1)
+    for ang in (-2.2, -1.57, -0.95):
+        c.arc(hx + 95 * math.cos(ang), hy + 95 * math.sin(ang), 34, 0, 2 * math.pi); c.fill()
+    # cheeks
+    c.set_source_rgba(1, 0.4, 0.4, 0.5)
+    c.arc(hx - 58, hy + 30, 18, 0, 2 * math.pi); c.fill()
+    c.arc(hx + 58, hy + 30, 18, 0, 2 * math.pi); c.fill()
+    # eyes (blink)
+    blink = (t % 3.3) < 0.12
+    ex = look * 10
+    for d in (-1, 1):
+        if blink:
+            c.set_source_rgb(*INK); c.set_line_width(7)
+            c.move_to(hx + d * 38 - 16, hy - 10); c.line_to(hx + d * 38 + 16, hy - 10); c.stroke()
+        else:
+            c.set_source_rgb(1, 1, 1); c.arc(hx + d * 38, hy - 12, 24, 0, 2 * math.pi); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            c.arc(hx + d * 38 + ex, hy - 8, 13, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1); c.arc(hx + d * 38 + ex + 5, hy - 13, 4.5, 0, 2 * math.pi); c.fill()
+    # mouth: big smile
+    c.set_source_rgb(0.75, 0.15, 0.2)
+    c.move_to(hx - 42, hy + 30); c.curve_to(hx - 30, hy + 85, hx + 30, hy + 85, hx + 42, hy + 30)
+    c.close_path(); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.restore()
+
+def sun(c, t):
+    x, y = 930, 1000
+    c.save(); c.translate(x, y); c.rotate(t * 0.4)
+    c.set_source_rgb(1.0, 0.8, 0.1); c.set_line_width(14); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for k in range(10):
+        a = k * 2 * math.pi / 10
+        c.move_to(95 * math.cos(a), 95 * math.sin(a)); c.line_to(135 * math.cos(a), 135 * math.sin(a)); c.stroke()
+    c.restore()
+    c.arc(x, y, 80, 0, 2 * math.pi); c.set_source_rgb(1.0, 0.85, 0.2); c.fill()
+    c.set_source_rgb(*INK); c.set_line_width(5)
+    c.arc(x - 25, y - 10, 7, 0, 2 * math.pi); c.fill(); c.arc(x + 25, y - 10, 7, 0, 2 * math.pi); c.fill()
+    c.arc(x, y + 10, 30, 0.3, math.pi - 0.3); c.stroke()
+
+def confetti(c, t, t0):
+    rng = np.random.default_rng(7)
+    cols = [(1, 0.3, 0.4), (1, 0.85, 0.1), (0.3, 0.6, 1), (0.5, 0.85, 0.3), (0.8, 0.4, 1)]
+    dt = t - t0
+    for i in range(70):
+        x0 = rng.uniform(0, W); sp = rng.uniform(250, 500); ph = rng.uniform(0, 6)
+        yy = -50 + ((dt * sp + rng.uniform(0, 1900)) % 2000) - 50
+        xx = x0 + 40 * math.sin(dt * 2 + ph)
+        c.save(); c.translate(xx, yy); c.rotate(dt * 3 + ph)
+        c.set_source_rgb(*cols[i % 5]); c.rectangle(-10, -6, 20, 12); c.fill(); c.restore()
+
+# ---------- frame ----------
+BG = None
+def frame(t):
+    global BG
+    if BG is None: BG = make_background()
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c = cairo.Context(s)
+    c.set_source_surface(BG); c.paint()
+    sun(c, t)
+
+    # how many bananas fallen / falling
+    landed = 0; falling = None
+    if t >= COUNT_START:
+        k = int((t - COUNT_START) // T_COUNT)
+        lt = (t - COUNT_START) - k * T_COUNT
+        if k >= N: landed = N
+        else:
+            landed = k + (1 if lt >= FALL else 0)
+            if lt < FALL: falling = (k, lt / FALL)
+    # bananas still on tree
+    for i in range(N):
+        if i < landed or (falling and falling[0] == i): continue
+        bx, by, ba = BUNCH[i]
+        wig = 0.04 * math.sin(t * 2 + i)
+        banana(c, bx, by, ba + 1.57 + wig, 0.8)
+    basket_back(c)
+    for i in range(landed):
+        sx, sy, sa = STACK[i]
+        banana(c, sx, sy, sa, 0.9)
+    if falling:
+        i, p = falling
+        bx, by, ba = BUNCH[i]; sx, sy, sa = STACK[i]
+        # arc
+        x = bx + (sx - bx) * p
+        y = by + (sy - by) * (p * p) - 260 * math.sin(math.pi * p) * 0.6
+        banana(c, x, y, (ba + 1.57) * (1 - p) + sa * p + 6.28 * p, 0.8 + 0.1 * p)
+    basket_front(c)
+
+    # Zuba
+    zx = 560
+    if t < T_TITLE:
+        zuba(c, zx, 1530, t, "wave")
+    elif t < COUNT_START:
+        zuba(c, zx, 1530, t, "point" if (t - T_TITLE) > 2.2 else "wave", look=-1 if (t - T_TITLE) > 2.2 else 0)
+    elif t < END_START:
+        lt = (t - COUNT_START) % T_COUNT
+        j = 0.0
+        if FALL <= lt < FALL + 0.5:
+            j = 90 * math.sin(math.pi * (lt - FALL) / 0.5)
+        zuba(c, zx, 1530, t, "cheer" if FALL <= lt < FALL + 1.2 else "stand", jump=j,
+             look=1 if lt < FALL else 0)
+    else:
+        zuba(c, zx, 1530, t, "dance")
+
+    # ---- text layer ----
+    if t < T_TITLE:
+        a = clamp(t / 0.3)
+        draw_text(c, "Zuba Stories", W / 2, 300, 150, scale=pop(t - 0.1, 0.5), fill=(255, 200, 40))
+        draw_text(c, "Zuba Counts", W / 2, 520, 110, scale=pop(t - 0.6, 0.4))
+        draw_text(c, "the Bananas!", W / 2, 650, 110, scale=pop(t - 0.8, 0.4))
+        draw_text(c, "Zuba abara ibitoki", W / 2, 800, 72, scale=pop(t - 1.2, 0.4), fill=(255, 240, 140))
+    elif t < COUNT_START:
+        lt = t - T_TITLE
+        if lt < 2.2:
+            draw_text(c, "Hello! I'm Zuba!", W / 2, 330, 100, scale=pop(lt, 0.35))
+            draw_text(c, "Muraho! Ndi Zuba!", W / 2, 470, 78, scale=pop(lt - 0.2, 0.35), fill=(255, 240, 140))
+        else:
+            draw_text(c, "Let's count bananas!", W / 2, 330, 92, scale=pop(lt - 2.2, 0.35))
+            draw_text(c, "Reka tubare ibitoki!", W / 2, 470, 78, scale=pop(lt - 2.4, 0.35), fill=(255, 240, 140))
+    elif t < END_START:
+        k = int((t - COUNT_START) // T_COUNT)
+        lt = (t - COUNT_START) - k * T_COUNT
+        en, rw = NUMS[k]
+        if lt >= FALL:
+            pt = lt - FALL
+            fade = 1 - clamp((lt - (T_COUNT - 0.25)) / 0.25)
+            draw_text(c, str(k + 1), W / 2, 330, 300, scale=pop(pt, 0.4) * fade, fill=(255, 210, 40), sw=16)
+            draw_text(c, en, W / 2, 560, 120, scale=pop(pt - 0.25, 0.35) * fade)
+            draw_text(c, rw, W / 2, 700, 110, scale=pop(pt - 0.5, 0.35) * fade, fill=(255, 240, 140))
+        # small counter tracker
+        cnt = k + (1 if lt >= FALL else 0)
+        if cnt > 0:
+            draw_text(c, f"{cnt} / 10", 820, 1280, 60, fill=(255, 255, 255), sw=8)
+    else:
+        lt = t - END_START
+        confetti(c, t, END_START)
+        draw_text(c, "Yay! 10 bananas!", W / 2, 300, 100, scale=pop(lt, 0.4), fill=(255, 210, 40))
+        draw_text(c, "Yego! Ibitoki icumi!", W / 2, 430, 80, scale=pop(lt - 0.25, 0.4), fill=(255, 240, 140))
+        draw_text(c, "Count again with Zuba!", W / 2, 620, 70, scale=pop(lt - 2.0, 0.4))
+        draw_text(c, "Subscribe for more!", W / 2, 740, 70, scale=pop(lt - 2.4, 0.4), fill=(140, 230, 255))
+
+    # fade in/out
+    if t < 0.3:
+        c.set_source_rgba(1, 1, 1, 1 - t / 0.3); c.paint()
+    if t > TOTAL - 0.5:
+        c.set_source_rgba(1, 1, 1, clamp((t - (TOTAL - 0.5)) / 0.5)); c.paint()
+    s.flush()
+    buf = np.frombuffer(s.get_data(), np.uint8).reshape(H, W, 4)
+    return buf
+
+def render_scene(name, t0, t1):
+    tmp = f"{name}.tmp.mp4"
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
+                          "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "19",
+                          "-preset", "veryfast", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
+    n0 = round(t0 * FPS); n1 = round(t1 * FPS)
+    for n in range(n0, n1):
+        p.stdin.write(frame(n / FPS).tobytes())
+    p.stdin.close()
+    if p.wait() == 0:
+        os.replace(tmp, f"{name}.mp4")
+    else:
+        sys.exit("ffmpeg failed " + name)
+
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode == "stills":
+        for tt in [float(x) for x in sys.argv[2:]]:
+            buf = frame(tt)
+            im = Image.fromarray(buf[..., [2, 1, 0]].copy())
+            im.save(f"still_{tt:.1f}.png")
+    elif mode == "scene":
+        render_scene(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
+    elif mode == "info":
+        print(TOTAL, COUNT_START, END_START)
