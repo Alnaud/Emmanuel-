@@ -2,6 +2,8 @@
 
 This small program runs on your **Windows laptop** next to MetaTrader 5. It reads prices, checks Emmanuel's rules, and trades your **OANDA demo account**. It refuses to run on a real-money account.
 
+> **Python version:** the `MetaTrader5` package works with Python 3.12–3.14, not 3.15. If you have 3.15, also install 3.13 with `py install 3.13`, then use `py -3.13` instead of `python` and `py -3.13 -m pip` instead of `pip`. `start_emmanuel.bat` picks 3.13 by itself.
+
 ## One-time setup (about 10 minutes)
 
 1. **Install Python.** Go to python.org/downloads, download Python 3.12 for Windows, and run it. **Tick "Add python.exe to PATH"** on the first screen, then click Install Now.
