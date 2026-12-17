@@ -417,3 +417,206 @@ if __name__ == "__main__":
         render_scene(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
     elif mode == "info":
         print(TOTAL, COUNT_START, END_START)
+
+
+# =====================================================================
+# Recurring cast added in Ep 2: Hare (Pip) and Tortoise (Kobe).
+# Keep these looking the same in later episodes.
+# =====================================================================
+HARE = (0.80, 0.76, 0.90)       # soft lavender-grey fur
+HARE_DARK = (0.64, 0.59, 0.76)
+PINK = (1.0, 0.62, 0.74)
+SHELL = (0.36, 0.64, 0.26)
+SHELL_DARK = (0.22, 0.46, 0.16)
+TSKIN = (0.66, 0.88, 0.42)
+
+def thick(c, pts, col, w=22):
+    c.move_to(*pts[0])
+    for p in pts[1:]: c.line_to(*p)
+    c.set_source_rgb(*INK); c.set_line_width(w + 12); c.stroke_preserve()
+    c.set_source_rgb(*col); c.set_line_width(w); c.stroke()
+
+def bend_pt(a, b, bend):
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy) or 1
+    return (mx - dy / L * bend, my + dx / L * bend)
+
+def cartoon_eyes(c, hx, hy, t, expr, look=(0, 0), sep=34, r=22):
+    lx, ly = look
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.set_source_rgb(*INK); c.set_line_width(7)
+    if expr == "sleep":
+        for d in (-1, 1):
+            c.new_sub_path(); c.arc(hx + d * sep, hy - 14, r * 0.7, 0.15 * math.pi, 0.85 * math.pi); c.stroke()
+        return
+    if expr in ("laugh", "proud"):
+        for d in (-1, 1):
+            c.new_sub_path(); c.arc(hx + d * sep, hy - 4, r * 0.75, 1.1 * math.pi, 1.9 * math.pi); c.stroke()
+        return
+    if expr == "dizzy":
+        c.set_line_width(5)
+        for d in (-1, 1):
+            cx, cy = hx + d * sep, hy - 10
+            for k in range(26):
+                a = k * 0.45 + t * 8 * d; rr = 2 + k * r / 30
+                (c.move_to if k == 0 else c.line_to)(cx + rr * math.cos(a), cy + rr * math.sin(a))
+            c.stroke()
+        return
+    blink = (t % 3.1) < 0.12 and expr != "surprised"
+    er = r * 1.3 if expr == "surprised" else r
+    for d in (-1, 1):
+        if blink:
+            c.set_source_rgb(*INK); c.set_line_width(7)
+            c.move_to(hx + d * sep - 14, hy - 10); c.line_to(hx + d * sep + 14, hy - 10); c.stroke()
+        else:
+            c.set_source_rgb(1, 1, 1); c.arc(hx + d * sep, hy - 10, er, 0, 2 * math.pi); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            pr = er * 0.52
+            c.arc(hx + d * sep + lx * er * 0.4, hy - 8 + ly * er * 0.4, pr, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1)
+            c.arc(hx + d * sep + lx * er * 0.4 + pr * 0.4, hy - 12 + ly * er * 0.4, pr * 0.35, 0, 2 * math.pi); c.fill()
+
+def hare(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=None, lf=None, rf=None,
+         expr="happy", look=(0, 0), squash=0.0, ears=0.0, talk=False):
+    """Pip the hare: chubby lavender stickman-hare. Offsets are for facing right.
+    ears: 0 = up, 1 = floppy/droopy."""
+    c.save()
+    c.translate(x, feet_y - 120 - jump + drop)
+    c.rotate(rot)
+    c.scale(facing * (1 + squash * 0.25), 1 - squash * 0.25)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    bob = math.sin(t * 2 * math.pi * 1.3) * 4
+    neck = (0, -130 + bob); sh = (0, -105 + bob); head = (8, -215 + bob)
+    lf = lf or (-40, 120); rf = rf or (40, 120)
+    lh = lh or (-75, 95); rh = rh or (75, 95)
+    # tail
+    c.set_source_rgb(1, 1, 1); c.arc(-42, -8, 26, 0, 2 * math.pi); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # legs + long feet
+    for f, b in ((lf, -10), (rf, 10)):
+        thick(c, [(0, 0), bend_pt((0, 0), f, b), f], HARE)
+    for f in (lf, rf):
+        c.save(); c.translate(f[0] + 22, f[1] + 2); c.scale(2.0, 0.9)
+        c.arc(0, 0, 19, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*HARE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # body
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(72); c.stroke_preserve()
+    c.set_source_rgb(*HARE); c.set_line_width(58); c.stroke()
+    c.save(); c.translate(8, -62); c.scale(0.7, 1.15); c.arc(0, 0, 30, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(1, 1, 1); c.fill()
+    # arms
+    LH = (sh[0] + lh[0], sh[1] + lh[1]); RH = (sh[0] + rh[0], sh[1] + rh[1])
+    thick(c, [sh, bend_pt(sh, LH, 22), LH], HARE, 20); thick(c, [sh, bend_pt(sh, RH, -22), RH], HARE, 20)
+    for hnd in (LH, RH):
+        c.arc(*hnd, 18, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    hx, hy = head
+    # ears
+    for k, base in ((-1, -0.35), (1, 0.15)):
+        wob = math.sin(t * 5 + k) * 0.05
+        a = base + wob + ears * (1.5 if k < 0 else 1.1) * (-1 if k < 0 else 1)
+        c.save(); c.translate(hx + k * 30, hy - 60); c.rotate(a)
+        c.save(); c.scale(0.38, 1); c.arc(0, -95, 100, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*HARE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+        c.save(); c.scale(0.2, 1); c.arc(0, -95, 75, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*PINK); c.fill(); c.restore()
+    # head
+    c.arc(hx, hy, 88, 0, 2 * math.pi)
+    c.set_source_rgb(*HARE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    fx = hx + 14
+    c.set_source_rgba(1, 0.45, 0.55, 0.5)
+    c.arc(fx - 52, hy + 28, 15, 0, 2 * math.pi); c.fill(); c.arc(fx + 52, hy + 28, 15, 0, 2 * math.pi); c.fill()
+    cartoon_eyes(c, fx, hy - 8, t, expr, look, sep=32, r=21)
+    # muzzle: nose, teeth, mouth, whiskers
+    my = hy + 28
+    c.set_source_rgb(*INK); c.set_line_width(3)
+    for d in (-1, 1):
+        for k in (-1, 0, 1):
+            c.move_to(fx + d * 30, my + k * 8); c.line_to(fx + d * 75, my + k * 16); c.stroke()
+    if expr in ("surprised",) or (talk and (t * 7) % 2 < 1):
+        c.set_source_rgb(0.75, 0.15, 0.2); c.save(); c.translate(fx, my + 30); c.scale(1, 1.25)
+        c.arc(0, 0, 18, 0, 2 * math.pi); c.restore(); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    elif expr == "sleep":
+        c.set_source_rgb(*INK); c.set_line_width(5)
+        c.arc(fx, my + 22, 10, 0, 2 * math.pi); c.stroke()
+    else:
+        c.set_source_rgb(1, 1, 1)
+        c.rectangle(fx - 13, my + 10, 12, 20); c.rectangle(fx + 1, my + 10, 12, 20); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+        c.set_line_width(5)
+        c.move_to(fx - 30, my + 8); c.curve_to(fx - 15, my + 22, fx - 5, my + 14, fx, my + 8)
+        c.curve_to(fx + 5, my + 14, fx + 15, my + 22, fx + 30, my + 8); c.stroke()
+    c.move_to(fx - 11, my - 2); c.line_to(fx + 11, my - 2); c.line_to(fx, my + 10); c.close_path()
+    c.set_source_rgb(*PINK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.restore()
+
+def tortoise(c, t, x, feet_y, facing=1, walk=None, expr="happy", look=(0, 0), squash=0.0, jump=0.0,
+             talk=False, neck=1.0):
+    """Kobe the tortoise: round green shell, red headband. walk = phase (seconds) or None."""
+    c.save()
+    c.translate(x, feet_y - jump)
+    c.scale(facing * (1 + squash * 0.2), 1 - squash * 0.2)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    ph = walk if walk is not None else None
+    bob = 4 * abs(math.sin(ph * math.pi * 2)) if ph is not None else 0
+    def leg(lx, k, col):
+        lift = 0
+        if ph is not None:
+            s = math.sin(ph * 2 * math.pi + k)
+            lift = max(0, s) * 26; lx += math.cos(ph * 2 * math.pi + k) * 14
+        c.save(); c.translate(lx, -40 - lift)
+        c.move_to(-26, 0); c.line_to(-24, 36); c.curve_to(-24, 46, 24, 46, 24, 36); c.line_to(26, 0); c.close_path()
+        c.set_source_rgb(*col); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+        c.restore()
+    dark = (TSKIN[0] * 0.8, TSKIN[1] * 0.8, TSKIN[2] * 0.8)
+    leg(-95, math.pi, dark); leg(75, 0, dark)
+    c.translate(0, -bob)
+    # tail
+    c.move_to(-150, -70); c.line_to(-195, -55); c.line_to(-148, -45); c.close_path()
+    c.set_source_rgb(*TSKIN); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    # neck + head
+    hx, hy = 150 + 45 * neck, -110 - 20 * neck
+    thick(c, [(110, -70), (hx - 30, hy + 20)], TSKIN, 40)
+    c.translate(0, bob)
+    leg(-60, 0, TSKIN); leg(110, math.pi, TSKIN)
+    c.translate(0, -bob)
+    # shell
+    c.save(); c.translate(0, -62); c.scale(1.0, 0.95)
+    c.move_to(-160, 0); c.curve_to(-160, -190, 160, -190, 160, 0); c.close_path(); c.restore()
+    c.set_source_rgb(*SHELL); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # shell pattern
+    c.set_source_rgb(*SHELL_DARK)
+    for px, py, r in [(0, -150, 34), (-80, -112, 28), (80, -112, 28), (-40, -95, 0), (0, -90, 0)]:
+        if r == 0: continue
+        c.move_to(px + r, py)
+        for k in range(1, 6):
+            a = k * math.pi / 3; c.line_to(px + r * math.cos(a), py + r * 0.85 * math.sin(a))
+        c.close_path(); c.fill()
+    # shell rim
+    c.rectangle(-168, -72, 336, 22)
+    c.set_source_rgb(0.95, 0.78, 0.3); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    # head
+    c.arc(hx, hy, 56, 0, 2 * math.pi)
+    c.set_source_rgb(*TSKIN); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # red headband
+    c.save(); c.arc(hx, hy, 56, 0, 2 * math.pi); c.clip()
+    c.rectangle(hx - 60, hy - 50, 120, 20); c.set_source_rgb(0.92, 0.2, 0.25); c.fill(); c.restore()
+    c.set_source_rgb(0.92, 0.2, 0.25); c.set_line_width(9)
+    sw_ = math.sin(t * 6) * 8
+    c.move_to(hx - 50, hy - 40); c.line_to(hx - 85, hy - 55 + sw_); c.stroke()
+    c.move_to(hx - 50, hy - 40); c.line_to(hx - 80, hy - 25 + sw_); c.stroke()
+    c.set_source_rgba(1, 0.45, 0.5, 0.5); c.arc(hx + 28, hy + 18, 11, 0, 2 * math.pi); c.fill()
+    cartoon_eyes(c, hx + 8, hy - 2, t, expr, look, sep=20, r=15)
+    if expr == "surprised" or (talk and (t * 6) % 2 < 1):
+        c.set_source_rgb(0.75, 0.15, 0.2); c.arc(hx + 12, hy + 28, 11, 0, 2 * math.pi); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    elif expr == "shh":
+        c.set_source_rgb(*INK); c.set_line_width(5)
+        c.save(); c.translate(hx + 12, hy + 28); c.scale(1, 0.7); c.arc(0, 0, 8, 0, 2 * math.pi); c.restore(); c.stroke()
+    else:
+        c.set_source_rgb(*INK); c.set_line_width(5)
+        c.new_sub_path(); c.arc(hx + 10, hy + 14, 20, 0.2 * math.pi, 0.85 * math.pi); c.stroke()
+    c.restore()

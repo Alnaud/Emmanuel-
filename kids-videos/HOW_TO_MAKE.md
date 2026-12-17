@@ -16,7 +16,7 @@ posts it to YouTube at 20:17 Kigali time (as private; Arnold makes it public).
 - **Kinyarwanda:** only use words/phrases you are sure are correct
   (e.g. Muraho, Yego, Igitoki). When unsure, keep it English.
 - **Recurring cast:** Zuba (orange stickman, brown hair puffs, blue shoes).
-  Add new characters as needed (Bakame the hare, Zuba's friend Kami, etc.) and
+  Add new characters as needed (Bakame the hare, Zuba's friend Kami, etc.; Ep 2 added Pip the hare and Kobe the tortoise – `hare()` / `tortoise()` in `common.py`) and
   keep them looking the same in later episodes (put shared drawing code in `common.py`).
 - Check 6–10 stills at full size before the full render; render once.
 
@@ -29,6 +29,8 @@ posts it to YouTube at 20:17 Kigali time (as private; Arnold makes it public).
 4. Write `epNN-<slug>.json` with title (≤100 chars, ends with `#Shorts`),
    funny description with hashtags, tags list, `"made_for_kids": true`.
 5. Upload BOTH files (same base name) into the Drive folder above.
+   The Drive connector refuses uploads over ~7 MB, so re-encode the final video to
+   ~5.5 MB first (two-pass: `-b:v 820k`, audio `-b:a 112k`) – flat cartoon colours still look sharp.
 6. Tick the episode in `EPISODES.md` (date + title), commit the episode code, push to main.
 7. Send Arnold the video and a one-line summary.
 
