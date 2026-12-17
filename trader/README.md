@@ -107,3 +107,11 @@ One-time setup on the laptop (about 10 minutes):
 Within a few minutes, `emmanuel-trading-report.json` appears in that Drive folder.
 
 **When does he say "ready for real money"?** Only when all of these are true: 30+ days of demo, 40+ closed trades, profit factor 1.3+, in profit since the start, and the worst drop under 8%. Even then, start tiny (a ~$12 prop challenge or $20–50 real), and only add more after a couple of months of real profit. Never put in money you can't afford to lose.
+
+## Phone notifications (free, ntfy)
+
+Emmanuel can ping your iPhone when he opens or closes a trade, when he pauses after a bad day, with a short summary every evening after 21:00, and once when the demo goals are reached.
+
+1. On your iPhone, install **ntfy** from the App Store (free) and allow notifications.
+2. In ntfy, tap **+** and subscribe to your secret topic (Claude gave it to you in the chat; it is not written here because this repo is public).
+3. On the laptop, in a terminal: `setx EMMANUEL_NTFY_TOPIC "your-secret-topic"`, then close the black Emmanuel window and double-click `start_emmanuel.bat` again.

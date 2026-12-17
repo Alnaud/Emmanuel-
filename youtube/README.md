@@ -75,3 +75,7 @@ Put two files in **Emmanuel uploads** with the same name:
 You can also add `zuba-ep5.jpg` as a custom thumbnail. This needs your channel to be phone-verified in YouTube.
 
 Without a `.json` file, the video is still uploaded, and its file name becomes the title.
+
+## Phone notification when a video posts
+
+Add one more GitHub secret: **Settings → Secrets and variables → Actions → New repository secret**, name `NTFY_TOPIC`, value = your secret ntfy topic (the same one the trader uses). Then each posted video sends a notification with its link to the ntfy app on your iPhone.

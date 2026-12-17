@@ -42,6 +42,20 @@ DEFAULT_KIDS = os.environ.get("DEFAULT_MADE_FOR_KIDS", "true").lower() == "true"
 DRY_RUN = os.environ.get("DRY_RUN", "").lower() == "true"
 
 
+def notify(title, msg):
+    """Phone notification through the free ntfy app. Needs the NTFY_TOPIC GitHub secret."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    try:
+        import urllib.request
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=msg.encode("utf-8"),
+                                     headers={"Title": title.encode("ascii", "ignore").decode(), "Tags": "movie_camera"})
+        urllib.request.urlopen(req, timeout=10)
+    except Exception as e:
+        print(f"  (notification not sent: {e})")
+
+
 def stem(name):
     return name.rsplit(".", 1)[0] if "." in name else name
 
@@ -163,6 +177,9 @@ def main():
                 download(drive, v["id"], path)
                 video_id = upload(youtube, path, body)
                 print(f"  uploaded: https://youtu.be/{video_id}")
+                notify(f"New video posted: {body['snippet']['title'][:60]}",
+                       f"https://youtu.be/{video_id} ({body['status']['privacyStatus']})."
+                       + (" Make it public in YouTube Studio." if body['status']['privacyStatus'] == "private" else ""))
                 if job["thumb"]:
                     tpath = os.path.join(tmp, job["thumb"]["name"])
                     download(drive, job["thumb"]["id"], tpath)

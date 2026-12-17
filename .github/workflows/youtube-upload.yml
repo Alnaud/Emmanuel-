@@ -28,6 +28,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DEFAULT_MADE_FOR_KIDS: ${{ vars.DEFAULT_MADE_FOR_KIDS || 'true' }}
           MAX_UPLOADS_PER_RUN: ${{ vars.MAX_UPLOADS_PER_RUN || '3' }}
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}

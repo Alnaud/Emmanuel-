@@ -276,6 +276,20 @@ def journal(row):
 def say(msg): print(f"[{dt.datetime.now():%H:%M}] {msg}", flush=True)
 
 
+# ----------------------------- PHONE NOTIFICATIONS (ntfy, free) -----------------------------
+# Set EMMANUEL_NTFY_TOPIC on the laptop (setx EMMANUEL_NTFY_TOPIC "your-secret-topic") and subscribe
+# to the same topic in the free ntfy app on your iPhone. Keep the topic secret: anyone who knows it can read it.
+def notify(title, msg, tags="chart_with_upwards_trend", priority="default"):
+    topic = os.environ.get("EMMANUEL_NTFY_TOPIC")
+    if not topic: return
+    try:
+        import requests
+        requests.post(f"https://ntfy.sh/{topic}", data=msg.encode("utf-8"), timeout=10,
+                      headers={"Title": title.encode("ascii", "ignore").decode(), "Tags": tags, "Priority": priority})
+    except Exception:
+        pass   # a missed notification must never stop trading
+
+
 # ----------------------------- DAILY REPORT (for the morning brief) -----------------------------
 # Emmanuel writes report.json here, and also into EMMANUEL_REPORT_DIR if you set it
 # (point it at a Google Drive for desktop folder, e.g. G:\My Drive\Emmanuel trading).
@@ -325,6 +339,18 @@ def write_report(mt5, info, st):
         targets.append(os.path.join(os.environ["EMMANUEL_REPORT_DIR"], "emmanuel-trading-report.json"))
     for t in targets:
         with open(t, "w") as f: json.dump(rep, f, indent=2)
+    if rep["ready_for_small_real_test"] and not st.get("ready_notified"):
+        st["ready_notified"] = True
+        notify("Emmanuel: demo goals reached", f"{days} days, {len(res)} trades, {rep['since_start_pct']:+.1f}% since start, "
+               f"profit factor {rep['profit_factor']}, worst drop {rep['worst_drop_pct']}%. Ready for a SMALL real test "
+               "(about $12-50, money you can afford to lose). Check your morning brief.", tags="trophy", priority="high")
+    if now.hour >= 21 and st.get("summary_day") != now.date().isoformat():
+        st["summary_day"] = now.date().isoformat()
+        missing = [k for k, v in checks.items() if not v]
+        notify("Emmanuel: today's trading (demo)",
+               f"Balance {info.balance:.2f} {info.currency} ({rep['since_start_pct']:+.1f}% since start). "
+               f"Last 7 days {week:+.2f}. {len(res)} trades, win rate {rep['win_rate_pct']}%, worst drop {rep['worst_drop_pct']}%. "
+               + ("Ready checks all passed." if not missing else "Still needed: " + ", ".join(missing) + "."), tags="bar_chart")
 
 
 # ----------------------------- COMMANDS -----------------------------
@@ -404,11 +430,20 @@ def cmd_run():
                 st.setdefault("days", {})[today] = 0.0; save_state(st)
             day = (info.equity - st["day_start_equity"]) / st["start_balance"]   # prop firms measure vs the starting balance
             st["days"][today] = round(day, 4); save_state(st)
+            open_now = {p.ticket: p.symbol for p in my_positions(mt5)}
+            for ticket, sym_closed in st.get("open_tickets", {}).items():
+                if int(ticket) not in open_now:
+                    ds = [d for d in (mt5.history_deals_get(position=int(ticket)) or []) if d.entry == 1]
+                    pnl = sum(d.profit + d.commission + d.swap for d in ds)
+                    notify(f"Emmanuel closed {sym_closed}: {'WIN' if pnl > 0 else 'loss'} {pnl:+.2f}",
+                           f"Balance now {info.balance:.2f} {info.currency}.", tags="white_check_mark" if pnl > 0 else "x")
+            st["open_tickets"] = {str(k): v for k, v in open_now.items()}; save_state(st)
             status = {"time": dt.datetime.now().isoformat(timespec="seconds"), "balance": info.balance, "equity": info.equity,
                       "open": [{"symbol": p.symbol, "side": "buy" if p.type == 0 else "sell", "lots": p.volume, "profit": p.profit} for p in my_positions(mt5)],
                       "today_pct": day, "since_start_pct": -total_dd, "stopped": None}
             if total_dd >= SETTINGS["max_total_loss"]:
                 status["stopped"] = "total loss limit hit - Emmanuel stopped for good"; json.dump(status, open(STATUS_FILE, "w"), indent=2)
+                notify("Emmanuel STOPPED: total loss limit", "Demo account fell to the -10% limit. He has stopped for good. Time to review the strategy.", tags="rotating_light", priority="high")
                 say(status["stopped"]); break
             target = SETTINGS.get("profit_target")
             if target and -total_dd >= target:
@@ -417,6 +452,9 @@ def cmd_run():
                 json.dump(status, open(STATUS_FILE, "w"), indent=2); say(status["stopped"]); break
             if day <= -SETTINGS["max_daily_loss"]:
                 status["stopped"] = "daily loss limit hit - no new trades today"
+                if st.get("daily_stop_notified") != today:
+                    st["daily_stop_notified"] = today; save_state(st)
+                    notify("Emmanuel paused for today", "Daily loss limit hit. No new trades until tomorrow.", tags="warning")
             elif not in_session(dt.datetime.now(dt.timezone.utc).hour):
                 status["waiting"] = "outside trading hours - watching open trades only"
             else:
@@ -433,6 +471,7 @@ def cmd_run():
                     done, note = place(mt5, sym, s, info.balance)
                     if done:
                         say(f"{sym}: {s['side'].upper()} {done['lots']} lots at {done['price']}, stop {done['stop']:.5f}, target {done['target']:.5f}")
+                        notify(f"Emmanuel opened {s['side'].upper()} {sym}", f"{done['lots']} lots at {done['price']}. Stop {done['stop']:.5f}, target {done['target']:.5f}. {s['reason']}.")
                         why = explain(f"{sym} {s['side']} at {done['price']}, stop {done['stop']:.5f}, target {done['target']:.5f}. Reason: {s['reason']}")
                         if why: say(f"Emmanuel: {why}")
                         journal({"time": dt.datetime.now().isoformat(timespec="seconds"), "symbol": sym, "side": s["side"], "lots": done["lots"],
