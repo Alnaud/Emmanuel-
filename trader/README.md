@@ -89,3 +89,21 @@ It also counts the days with at least +0.5% profit (the firm needs 3 per phase) 
 Safety: it still refuses real-money accounts. In this mode it only accepts a non-demo account if the MT5 server name contains "BlueGuardian".
 
 **Don't buy a challenge yet.** First run Blue Guardian mode on your OANDA demo for at least a month. If it can't pass these rules there, it won't pass them on a paid challenge.
+
+## Daily trading report in your morning brief
+
+Every few minutes Emmanuel writes a small report (balance, win rate, profit factor, worst drop, and whether he's ready for a small real-money test). Your morning brief reads it from Google Drive and tells you how the demo is going.
+
+One-time setup on the laptop (about 10 minutes):
+
+1. Install **Google Drive for desktop** (free): https://www.google.com/drive/download/ and sign in with **mugishaarnold12@gmail.com**.
+2. In File Explorer, open **Google Drive (G:) → My Drive** and make a folder called **Emmanuel trading**.
+3. Open a terminal and run (change `G:` if your Drive letter is different):
+   ```
+   setx EMMANUEL_REPORT_DIR "G:\My Drive\Emmanuel trading"
+   ```
+4. Close the black Emmanuel window and double-click `start_emmanuel.bat` again.
+
+Within a few minutes, `emmanuel-trading-report.json` appears in that Drive folder.
+
+**When does he say "ready for real money"?** Only when all of these are true: 30+ days of demo, 40+ closed trades, profit factor 1.3+, in profit since the start, and the worst drop under 8%. Even then, start tiny (a ~$12 prop challenge or $20–50 real), and only add more after a couple of months of real profit. Never put in money you can't afford to lose.

@@ -276,6 +276,57 @@ def journal(row):
 def say(msg): print(f"[{dt.datetime.now():%H:%M}] {msg}", flush=True)
 
 
+# ----------------------------- DAILY REPORT (for the morning brief) -----------------------------
+# Emmanuel writes report.json here, and also into EMMANUEL_REPORT_DIR if you set it
+# (point it at a Google Drive for desktop folder, e.g. G:\My Drive\Emmanuel trading).
+# The morning brief reads it from Drive and tells you how the demo is going.
+READY_RULES = {          # all must be true before Emmanuel suggests trying real money
+    "min_days": 30,          # at least a month of demo trading
+    "min_trades": 40,        # enough trades to judge the strategy
+    "min_profit_factor": 1.3,# money won / money lost
+    "max_drawdown": 0.08,    # worst drop from the peak no bigger than 8%
+}
+
+def write_report(mt5, info, st):
+    now = dt.datetime.now()
+    start = dt.datetime.fromisoformat(st["start_time"])
+    deals = [d for d in (mt5.history_deals_get(start, now + dt.timedelta(days=1)) or [])
+             if d.magic == SETTINGS["magic"] and d.entry == 1]          # entry 1 = a closing deal
+    res = [d.profit + d.commission + d.swap for d in deals]
+    wins = [r for r in res if r > 0]; losses = [-r for r in res if r < 0]
+    pf = (sum(wins) / sum(losses)) if losses else (None if not wins else 99.0)
+    week = sum(r for d, r in zip(deals, res) if dt.datetime.fromtimestamp(d.time) >= now - dt.timedelta(days=7))
+    st["peak_equity"] = max(st.get("peak_equity", st["start_balance"]), info.equity)
+    st["max_dd"] = max(st.get("max_dd", 0.0), (st["peak_equity"] - info.equity) / st["peak_equity"])
+    days = (now - start).days
+    checks = {
+        f"{READY_RULES['min_days']}+ days of demo": days >= READY_RULES["min_days"],
+        f"{READY_RULES['min_trades']}+ closed trades": len(res) >= READY_RULES["min_trades"],
+        f"profit factor {READY_RULES['min_profit_factor']}+": pf is not None and pf >= READY_RULES["min_profit_factor"],
+        "in profit since start": info.equity > st["start_balance"],
+        f"worst drop under {READY_RULES['max_drawdown']:.0%}": st["max_dd"] <= READY_RULES["max_drawdown"],
+    }
+    rep = {
+        "updated": now.isoformat(timespec="seconds"), "account": "DEMO", "currency": info.currency,
+        "started": st["start_time"][:10], "days_trading": days,
+        "start_balance": round(st["start_balance"], 2), "balance": round(info.balance, 2), "equity": round(info.equity, 2),
+        "since_start_pct": round((info.equity - st["start_balance"]) / st["start_balance"] * 100, 2),
+        "last_7_days_money": round(week, 2),
+        "closed_trades": len(res), "win_rate_pct": round(len(wins) / len(res) * 100) if res else None,
+        "profit_factor": round(pf, 2) if pf is not None else None,
+        "worst_drop_pct": round(st["max_dd"] * 100, 2),
+        "open_trades": len(my_positions(mt5)),
+        "ready_checks": checks, "ready_for_small_real_test": all(checks.values()),
+        "strategy": f"EMA20/EMA50 trend pullback on 1h candles, {', '.join(SETTINGS['symbols'])}, risk {SETTINGS['risk_per_trade']:.1%} per trade",
+    }
+    targets = [os.path.join(HERE, "report.json")]
+    if os.environ.get("EMMANUEL_REPORT_DIR"):
+        os.makedirs(os.environ["EMMANUEL_REPORT_DIR"], exist_ok=True)
+        targets.append(os.path.join(os.environ["EMMANUEL_REPORT_DIR"], "emmanuel-trading-report.json"))
+    for t in targets:
+        with open(t, "w") as f: json.dump(rep, f, indent=2)
+
+
 # ----------------------------- COMMANDS -----------------------------
 def cmd_check():
     mt5, info = connect()
@@ -334,7 +385,8 @@ def cmd_status():
 def cmd_run():
     mt5, info = connect()
     st = load_state()
-    st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {}); save_state(st)
+    st.setdefault("start_balance", info.balance); st.setdefault("last_bar", {})
+    st.setdefault("start_time", dt.datetime.now().isoformat(timespec="seconds")); save_state(st)
     keep_awake(True)
     hrs = SETTINGS.get("trade_hours_utc") or (0, 24)
     say(f"Emmanuel is trading account {info.login} on {info.server} in {MODE} mode "
@@ -388,6 +440,8 @@ def cmd_run():
                     else:
                         say(f"{sym}: signal but {note}")
             json.dump(status, open(STATUS_FILE, "w"), indent=2)
+            try: write_report(mt5, info, st); save_state(st)
+            except Exception as e: say(f"Couldn't write the daily report ({e})")
             time.sleep(SETTINGS["check_every_minutes"] * 60)
         except KeyboardInterrupt:
             say("Stopped by you. Open trades keep their stop loss and take profit in MT5."); break
