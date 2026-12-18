@@ -423,7 +423,9 @@ if __name__ == "__main__":
 # Recurring cast added in Ep 2: Hare (Pip) and Tortoise (Kobe).
 # Keep these looking the same in later episodes.
 # =====================================================================
-HARE = (0.80, 0.76, 0.90)       # soft lavender-grey fur
+HARE_DEF = (0.80, 0.76, 0.90)   # Pip: soft lavender-grey fur
+BAKAME = (0.86, 0.62, 0.38)     # Bakame (Ep 3): caramel-brown fur
+BAKAME_SCARF = (0.2, 0.65, 0.95)  # Bakame's sky-blue scarf
 HARE_DARK = (0.64, 0.59, 0.76)
 PINK = (1.0, 0.62, 0.74)
 SHELL = (0.36, 0.64, 0.26)
@@ -478,9 +480,10 @@ def cartoon_eyes(c, hx, hy, t, expr, look=(0, 0), sep=34, r=22):
             c.arc(hx + d * sep + lx * er * 0.4 + pr * 0.4, hy - 12 + ly * er * 0.4, pr * 0.35, 0, 2 * math.pi); c.fill()
 
 def hare(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=None, lf=None, rf=None,
-         expr="happy", look=(0, 0), squash=0.0, ears=0.0, talk=False):
+         expr="happy", look=(0, 0), squash=0.0, ears=0.0, talk=False, fur=None, scarf=None):
     """Pip the hare: chubby lavender stickman-hare. Offsets are for facing right.
-    ears: 0 = up, 1 = floppy/droopy."""
+    ears: 0 = up, 1 = floppy/droopy. fur/scarf: recolour (Bakame = BAKAME fur + BAKAME_SCARF)."""
+    HARE = fur or HARE_DEF
     c.save()
     c.translate(x, feet_y - 120 - jump + drop)
     c.rotate(rot)
@@ -512,6 +515,12 @@ def hare(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=Non
     for hnd in (LH, RH):
         c.arc(*hnd, 18, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill_preserve()
         c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    if scarf:
+        c.save(); c.translate(0, -128 + bob); c.scale(1, 0.45); c.arc(0, 0, 44, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*scarf); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+        sw = math.sin(t * 7) * 8
+        c.move_to(-20, -125 + bob); c.line_to(-62, -95 + bob + sw); c.line_to(-40, -82 + bob + sw); c.close_path()
+        c.set_source_rgb(*scarf); c.fill_preserve(); c.set_source_rgb(*INK); c.stroke()
     hx, hy = head
     # ears
     for k, base in ((-1, -0.35), (1, 0.15)):
@@ -619,4 +628,125 @@ def tortoise(c, t, x, feet_y, facing=1, walk=None, expr="happy", look=(0, 0), sq
     else:
         c.set_source_rgb(*INK); c.set_line_width(5)
         c.new_sub_path(); c.arc(hx + 10, hy + 14, 20, 0.2 * math.pi, 0.85 * math.pi); c.stroke()
+    c.restore()
+
+
+# =====================================================================
+# Added in Ep 3: Fisi the hyena (sandy fur, brown spots, spiky mane).
+# =====================================================================
+HY = (0.93, 0.78, 0.45)
+HY_DARK = (0.50, 0.33, 0.20)
+HY_SNOUT = (0.99, 0.89, 0.64)
+
+def hyena(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=None, lf=None, rf=None,
+          expr="happy", look=(0, 0), squash=0.0, talk=False, brow=None, ears=0.0):
+    """Fisi the hyena. expr: happy, grin, laugh, surprised, sad, eat, dizzy, sleep.
+    brow: None / 'angry' / 'sad'. ears: 0 up, 1 droopy. Offsets for facing right."""
+    c.save()
+    c.translate(x, feet_y - 150 - jump + drop)
+    c.rotate(rot)
+    c.scale(facing * (1 + squash * 0.25), 1 - squash * 0.25)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    bob = math.sin(t * 2 * math.pi * 1.4) * 4
+    neck = (0, -150 + bob); sh = (0, -120 + bob); hx, hy = (12, -255 + bob)
+    lf = lf or (-55, 150); rf = rf or (55, 150)
+    lh = lh or (-85, 105); rh = rh or (85, 105)
+    # bushy tail
+    sw = math.sin(t * 6) * 6
+    for k, r in enumerate((22, 26, 30)):
+        c.arc(-30 - k * 26, -5 - k * 14 + sw * k / 2, r, 0, 2 * math.pi)
+        c.set_source_rgb(*INK); c.fill()
+    for k, r in enumerate((16, 20, 24)):
+        c.arc(-30 - k * 26, -5 - k * 14 + sw * k / 2, r, 0, 2 * math.pi)
+        c.set_source_rgb(*HY_DARK); c.fill()
+    # legs + paws
+    for f, b in ((lf, -10), (rf, 10)):
+        thick(c, [(0, 0), bend_pt((0, 0), f, b), f], HY)
+    for f in (lf, rf):
+        c.save(); c.translate(f[0] + 10, f[1] + 4); c.scale(1.6, 1); c.arc(0, 0, 18, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*HY_DARK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    # body
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(74); c.stroke_preserve()
+    c.set_source_rgb(*HY); c.set_line_width(60); c.stroke()
+    c.set_source_rgb(*HY_DARK)
+    for px, py in ((-10, -30), (12, -70), (-12, -105), (14, -128)):
+        c.arc(px, py + bob * 0.5, 9, 0, 2 * math.pi); c.fill()
+    # arms
+    LH = (sh[0] + lh[0], sh[1] + lh[1]); RH = (sh[0] + rh[0], sh[1] + rh[1])
+    thick(c, [sh, bend_pt(sh, LH, 22), LH], HY, 20); thick(c, [sh, bend_pt(sh, RH, -22), RH], HY, 20)
+    for hnd in (LH, RH):
+        c.arc(*hnd, 19, 0, 2 * math.pi); c.set_source_rgb(*HY_DARK); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # spiky mane (behind head)
+    c.set_source_rgb(*HY_DARK)
+    pts = []
+    for k in range(9):
+        a = -1.2 - k * 0.24
+        rr = 138 if k % 2 == 0 else 96
+        pts.append((hx + rr * math.cos(a), hy + rr * math.sin(a)))
+    c.move_to(hx, hy)
+    for p in pts: c.line_to(*p)
+    c.line_to(-20, -140 + bob); c.close_path()
+    c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # round ears
+    for ex, ey, d in ((hx - 50, hy - 78, -1), (hx + 30, hy - 88, 1)):
+        a = ears * 0.9 * d
+        c.save(); c.translate(ex, ey); c.rotate(a); c.translate(0, ears * 18)
+        c.arc(0, 0, 34, 0, 2 * math.pi); c.set_source_rgb(*HY_DARK); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+        c.arc(0, 2, 17, 0, 2 * math.pi); c.set_source_rgb(1.0, 0.65, 0.7); c.fill(); c.restore()
+    # head
+    c.arc(hx, hy, 92, 0, 2 * math.pi)
+    c.set_source_rgb(*HY); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    c.set_source_rgb(*HY_DARK)
+    for px, py, r in ((hx - 40, hy - 55, 10), (hx - 62, hy - 20, 8), (hx - 15, hy - 70, 7)):
+        c.arc(px, py, r, 0, 2 * math.pi); c.fill()
+    # snout
+    sx, sy = hx + 78, hy + 28
+    c.save(); c.translate(sx, sy); c.scale(66, 44); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*HY_SNOUT); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.save(); c.translate(sx + 56, sy - 18); c.scale(19, 14); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*INK); c.fill()
+    c.set_source_rgb(1, 1, 1); c.arc(sx + 51, sy - 23, 4, 0, 2 * math.pi); c.fill()
+    # eyes + brows
+    eexpr = expr if expr in ("happy", "laugh", "surprised", "sleep", "dizzy") else ("laugh" if expr == "eat" else "happy")
+    cartoon_eyes(c, hx + 8, hy - 22, t, eexpr, look, sep=32, r=22)
+    if brow:
+        c.set_source_rgb(*INK); c.set_line_width(9)
+        for d in (-1, 1):
+            ox = hx + 8 + d * 32
+            if brow == "angry":   # inner ends low
+                c.move_to(ox - 22, hy - 60 + 10 * d); c.line_to(ox + 22, hy - 60 - 10 * d)
+            else:                 # sad: inner ends high
+                c.move_to(ox - 22, hy - 60 - 10 * d); c.line_to(ox + 22, hy - 60 + 10 * d)
+            c.stroke()
+    # mouth
+    mx, my = sx + 6, sy + 30
+    open_ = expr in ("laugh", "surprised") or (talk and (t * 7) % 2 < 1)
+    if expr == "surprised":
+        c.save(); c.translate(mx, my + 8); c.scale(1, 1.3); c.arc(0, 0, 16, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(0.75, 0.15, 0.2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    elif open_:
+        c.move_to(mx - 58, my - 10); c.curve_to(mx - 40, my + 50, mx + 40, my + 50, mx + 50, my - 14); c.close_path()
+        c.set_source_rgb(0.75, 0.15, 0.2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+        c.set_source_rgb(1, 1, 1)
+        for k in range(5):
+            tx = mx - 48 + k * 20
+            c.move_to(tx, my - 11); c.line_to(tx + 16, my - 12); c.line_to(tx + 8, my + 4); c.close_path()
+        c.fill()
+    elif expr == "sad":
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(mx - 40, my + 18); c.curve_to(mx - 20, my - 4, mx + 20, my - 4, mx + 40, my + 18); c.stroke()
+    elif expr == "eat":
+        k = abs(math.sin(t * 14))
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(mx - 40, my); c.curve_to(mx - 15, my + 14 + 10 * k, mx + 15, my + 14 + 10 * k, mx + 40, my); c.stroke()
+    else:  # happy / grin: toothy grin
+        c.move_to(mx - 52, my - 6); c.curve_to(mx - 30, my + 26, mx + 30, my + 26, mx + 48, my - 10); c.close_path()
+        c.set_source_rgb(1, 1, 1); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+        c.set_line_width(3)
+        for k in range(1, 5):
+            tx = mx - 52 + k * 20
+            c.move_to(tx, my - 7); c.line_to(tx, my + 14); c.stroke()
     c.restore()

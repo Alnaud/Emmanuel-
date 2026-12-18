@@ -16,7 +16,7 @@ posts it to YouTube at 20:17 Kigali time (as private; Arnold makes it public).
 - **Kinyarwanda:** only use words/phrases you are sure are correct
   (e.g. Muraho, Yego, Igitoki). When unsure, keep it English.
 - **Recurring cast:** Zuba (orange stickman, brown hair puffs, blue shoes).
-  Add new characters as needed (Bakame the hare, Zuba's friend Kami, etc.; Ep 2 added Pip the hare and Kobe the tortoise – `hare()` / `tortoise()` in `common.py`) and
+  Add new characters as needed (Bakame the hare, Zuba's friend Kami, etc.; Ep 2 added Pip the hare and Kobe the tortoise – `hare()` / `tortoise()` in `common.py`; Ep 3 added Bakame = `hare(..., fur=BAKAME, scarf=BAKAME_SCARF)` and the hyena – `hyena()`) and
   keep them looking the same in later episodes (put shared drawing code in `common.py`).
 - Check 6–10 stills at full size before the full render; render once.
 
