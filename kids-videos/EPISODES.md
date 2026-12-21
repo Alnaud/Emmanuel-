@@ -6,9 +6,9 @@
 - [x] Ep 3 – Bakame the Clever Hare and the Greedy Hyena (2026-12-18): Greedy Hyena grabs the picnic basket ("MINE! ALL MINE!"), Bakame gets an idea ("Look in the pond!"), Hyena growls at his own reflection, SPLASH, drops the basket; wet and hungry, Zuba shares a banana and Hyena says "Murakoze!". Lesson: sharing is caring.
 - [x] Ep 4 – Zuba Washes Her Hands (2026-12-19): Zuba jumps in a mud puddle (SPLAT!), goes for a banana – WAIT! Close-up: giggly germs dance on her muddy hands, water ("Eek!"), soap, scrub-scrub-scrub, germs caught in bubbles POP one by one (counted Rimwe…Gatandatu), a cheeky germ hides between the fingers – POP! Squeaky clean, banana, peel in the bin. Lesson: wash your hands before you eat.
 - [x] Ep 5 – The Lion and the Mouse (2026-12-20): Lion naps under the acacia, a tiny mouse thinks he's a fuzzy hill (BOING! BOING!), ROAR! – Lion catches her by the tail ("Please let me go! One day I will help YOU!"), HA HA HA, lets her go. The next day – WHOOSH – Lion is stuck in a net ("Help! HELP!"), the mouse nibbles the rope (Rimwe, Kabiri, Gatatu) – SNAP! Free! "You saved me! Murakoze!". Lesson: be kind to everyone – little friends help BIG.
+- [x] Ep 6 – Zuba and the Runaway Ball (2026-12-21): Zuba bounces her new ball, one BIG kick – it runs off screen, comes back, BONKs Pip on the head, BOINGs off Kobe's shell and gets stuck in the acacia. Jump (too short), BIG jump (too short), tiny tortoise hop. "Let's work together!" – tower Rimwe (Kobe), Kabiri (Zuba), Gatatu (Pip), wobble wobble, "Got it!", PLOP, everyone laughs and plays catch. Lesson: teamwork makes it work.
 
 ## Ideas (make in order, top first)
-- [ ] Zuba and the Runaway Ball – the ball bounces everywhere, chaos, friends help. Lesson: teamwork
 - [ ] The Boy Who Cried Wolf – told with a goat-herding kid on Rwandan hills (Aesop). Lesson: tell the truth
 - [ ] Zuba Brushes Her Teeth – the toothbrush dance. Lesson: brush twice a day
 - [ ] Bakame and the Big Drum – Bakame tricks the animals into a dance party (our own Bakame story)
