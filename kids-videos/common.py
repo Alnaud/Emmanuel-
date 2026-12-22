@@ -982,3 +982,292 @@ def mouse(c, t, x, y, facing=1, sc=1.25, rot=0.0, expr="happy", run=False, talk=
     c.arc(*pts[2], 7, 0, 2 * math.pi); c.set_source_rgb(1.0, 0.68, 0.76); c.fill_preserve()
     c.set_source_rgb(*INK); c.set_line_width(2.5); c.stroke()
     c.restore()
+
+
+# =====================================================================
+# Added in Ep 7: Kami (Zuba's friend, a goat-herder boy: teal shirt, short
+# black hair, red shoes, wooden herding stick), the silly grey Wolf, and the
+# goats (goat()). Keep them looking the same in later episodes.
+# =====================================================================
+KAMI = (0.12, 0.68, 0.6)
+KAMI_SKIN = (0.72, 0.47, 0.28)
+KAMI_SHOE = (0.9, 0.22, 0.25)
+WOLF = (0.6, 0.63, 0.72)
+WOLF_DARK = (0.4, 0.42, 0.52)
+WOLF_LIGHT = (0.9, 0.91, 0.95)
+
+def kami(c, t, x, feet_y=1530, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=None, lf=None, rf=None,
+         expr="happy", look=(0, 0), stars=False, squash=0.0, stick=False, tear=False):
+    """Kami: same chubby stickman build as Zuba (ep01 zuba). expr as Zuba's face():
+    happy, laugh, surprised, ouch, dizzy, yum. stick=True: herding stick in right hand."""
+    import ep01_last_banana as _E1
+    c.save()
+    c.translate(x, feet_y - 150 - jump + drop)
+    c.rotate(rot)
+    c.scale(1 + squash * 0.25, 1 - squash * 0.25)
+    bob = math.sin(t * 2 * math.pi * 1.1 + 1) * 4
+    neck = (0, -150 + bob); sh = (0, -120 + bob); hx, hy = (0, -240 + bob)
+    lf = lf or (-55, 150); rf = rf or (55, 150)
+    lh = lh or (-90, 110); rh = rh or (90, 110)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    for f, b in ((lf, -10), (rf, 10)):
+        thick(c, [(0, 0), bend_pt((0, 0), f, b), f], KAMI)
+    for f, d in ((lf, -1), (rf, 1)):
+        c.save(); c.translate(f[0] + d * 12, f[1] + 4); c.scale(1.5, 1)
+        c.arc(0, 0, 17, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*KAMI_SHOE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(64); c.stroke_preserve()
+    c.set_source_rgb(*KAMI); c.set_line_width(50); c.stroke()
+    # yellow stripe on the shirt
+    c.move_to(-25, -80 + bob * 0.5); c.line_to(25, -80 + bob * 0.5)
+    c.set_source_rgb(1.0, 0.85, 0.2); c.set_line_width(12); c.stroke()
+    LH = (sh[0] + lh[0], sh[1] + lh[1]); RH = (sh[0] + rh[0], sh[1] + rh[1])
+    if stick:
+        c.move_to(RH[0] + 6, RH[1] - 150); c.line_to(RH[0] - 4, RH[1] + 150)
+        c.set_source_rgb(*INK); c.set_line_width(20); c.stroke_preserve()
+        c.set_source_rgb(0.62, 0.42, 0.2); c.set_line_width(11); c.stroke()
+    thick(c, [sh, bend_pt(sh, LH, 25), LH], KAMI); thick(c, [sh, bend_pt(sh, RH, -25), RH], KAMI)
+    for hnd in (LH, RH):
+        c.arc(*hnd, 20, 0, 2 * math.pi); c.set_source_rgb(*KAMI_SKIN); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    # head + short hair
+    c.arc(hx, hy, 105, 0, 2 * math.pi)
+    c.set_source_rgb(*KAMI_SKIN); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(8); c.stroke()
+    c.save(); c.arc(hx, hy, 106, 0, 2 * math.pi); c.clip()
+    c.move_to(hx - 110, hy - 40); c.curve_to(hx - 90, hy - 70, hx + 90, hy - 70, hx + 110, hy - 40)
+    c.line_to(hx + 110, hy - 120); c.line_to(hx - 110, hy - 120); c.close_path()
+    c.set_source_rgb(0.12, 0.08, 0.06); c.fill(); c.restore()
+    c.set_source_rgb(0.12, 0.08, 0.06)
+    for k in range(7):   # curly hair bumps on top
+        a = math.pi + 0.35 + k * (math.pi - 0.7) / 6
+        c.arc(hx + 100 * math.cos(a), hy + 100 * math.sin(a), 16, 0, 2 * math.pi); c.fill()
+    # ears
+    for d in (-1, 1):
+        c.arc(hx + d * 104, hy + 5, 18, 0, 2 * math.pi); c.set_source_rgb(*KAMI_SKIN); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    if expr == "sad":
+        c.set_source_rgba(1, 0.4, 0.4, 0.4)
+        c.arc(hx - 58, hy + 30, 18, 0, 2 * math.pi); c.fill(); c.arc(hx + 58, hy + 30, 18, 0, 2 * math.pi); c.fill()
+        for d in (-1, 1):
+            c.set_source_rgb(1, 1, 1); c.arc(hx + d * 38, hy - 12, 24, 0, 2 * math.pi); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            c.arc(hx + d * 38 + look[0] * 10, hy - 4, 13, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1); c.arc(hx + d * 38 + look[0] * 10 + 5, hy - 9, 4.5, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(*INK); c.set_line_width(8)
+            c.move_to(hx + d * 38 - 22 * d, hy - 52); c.line_to(hx + d * 38 + 22 * d, hy - 42); c.stroke()
+        c.set_line_width(7)
+        c.move_to(hx - 32, hy + 62); c.curve_to(hx - 14, hy + 40, hx + 14, hy + 40, hx + 32, hy + 62); c.stroke()
+    else:
+        _E1.face(c, hx, hy, t, expr, look)
+    if tear:
+        for d in (-1, 1):
+            ty = hy + 20 + ((t * 1.2 + (0.5 if d > 0 else 0)) % 1) * 60
+            c.save(); c.translate(hx + d * 45, ty)
+            c.move_to(0, -14); c.curve_to(10, 0, 10, 10, 0, 12); c.curve_to(-10, 10, -10, 0, 0, -14); c.close_path(); c.restore()
+            c.set_source_rgb(0.45, 0.78, 1.0); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    if stars:
+        import ep01_last_banana as _E1b
+        for k in range(4):
+            a = t * 4 + k * math.pi / 2
+            _E1b.star(c, hx + 130 * math.cos(a), hy - 120 + 30 * math.sin(a), 26)
+    c.restore()
+
+
+def wolf(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, drop=0.0, lh=None, rh=None, lf=None, rf=None,
+         expr="happy", look=(0, 0), squash=0.0, talk=False, brow=None, ears=0.0):
+    """Silly grey Wolf (goofy, never scary). expr: happy, laugh, surprised, dizzy, sneaky, sad.
+    brow: None/'angry'/'sad'. ears: 0 up, 1 droopy. Offsets for facing right."""
+    c.save()
+    c.translate(x, feet_y - 150 - jump + drop)
+    c.rotate(rot)
+    c.scale(facing * (1 + squash * 0.25), 1 - squash * 0.25)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    bob = math.sin(t * 2 * math.pi * 1.3) * 4
+    neck = (0, -150 + bob); sh = (0, -120 + bob); hx, hy = (12, -255 + bob)
+    lf = lf or (-55, 150); rf = rf or (55, 150)
+    lh = lh or (-85, 105); rh = rh or (85, 105)
+    # big bushy tail
+    sw = math.sin(t * 5) * 0.15
+    c.save(); c.translate(-25, -20); c.rotate(-0.6 + sw)
+    c.move_to(0, 0); c.curve_to(-60, -30, -150, -20, -170, 10); c.curve_to(-140, 40, -60, 50, 0, 0); c.close_path()
+    c.set_source_rgb(*WOLF); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.move_to(-130, 0); c.curve_to(-150, -14, -165, -5, -170, 10); c.curve_to(-160, 26, -140, 26, -130, 0); c.close_path()
+    c.set_source_rgb(*WOLF_LIGHT); c.fill(); c.restore()
+    for f, b in ((lf, -10), (rf, 10)):
+        thick(c, [(0, 0), bend_pt((0, 0), f, b), f], WOLF)
+    for f in (lf, rf):
+        c.save(); c.translate(f[0] + 10, f[1] + 4); c.scale(1.6, 1); c.arc(0, 0, 18, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*WOLF_DARK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(74); c.stroke_preserve()
+    c.set_source_rgb(*WOLF); c.set_line_width(60); c.stroke()
+    c.save(); c.translate(10, -70 + bob * 0.5); c.scale(0.7, 1.3); c.arc(0, 0, 28, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*WOLF_LIGHT); c.fill()
+    LH = (sh[0] + lh[0], sh[1] + lh[1]); RH = (sh[0] + rh[0], sh[1] + rh[1])
+    thick(c, [sh, bend_pt(sh, LH, 22), LH], WOLF, 20); thick(c, [sh, bend_pt(sh, RH, -22), RH], WOLF, 20)
+    for hnd in (LH, RH):
+        c.arc(*hnd, 19, 0, 2 * math.pi); c.set_source_rgb(*WOLF_DARK); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # pointy ears
+    for ex, ey, d in ((hx - 45, hy - 70, -1), (hx + 35, hy - 78, 1)):
+        a = ears * 1.0 * d + d * 0.12
+        c.save(); c.translate(ex, ey); c.rotate(a)
+        c.move_to(-30, 15); c.line_to(0, -75); c.line_to(30, 15); c.close_path()
+        c.set_source_rgb(*WOLF); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+        c.move_to(-15, 8); c.line_to(0, -45); c.line_to(15, 8); c.close_path()
+        c.set_source_rgb(1.0, 0.68, 0.74); c.fill(); c.restore()
+    # head
+    c.arc(hx, hy, 90, 0, 2 * math.pi)
+    c.set_source_rgb(*WOLF); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # fluffy cheek tufts
+    c.move_to(hx - 70, hy + 30); c.line_to(hx - 100, hy + 50); c.line_to(hx - 72, hy + 58); c.line_to(hx - 88, hy + 78)
+    c.line_to(hx - 50, hy + 72); c.close_path()
+    c.set_source_rgb(*WOLF_LIGHT); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    # long snout
+    sx, sy = hx + 80, hy + 26
+    c.save(); c.translate(sx, sy); c.scale(72, 40); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*WOLF_LIGHT); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.save(); c.translate(sx + 64, sy - 16); c.scale(20, 15); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*INK); c.fill()
+    c.set_source_rgb(1, 1, 1); c.arc(sx + 58, sy - 21, 4.5, 0, 2 * math.pi); c.fill()
+    # eyes
+    eexpr = expr if expr in ("happy", "laugh", "surprised", "dizzy") else "happy"
+    cartoon_eyes(c, hx + 10, hy - 24, t, eexpr, look, sep=32, r=22)
+    if expr == "sneaky":   # sly half-closed lids
+        for d in (-1, 1):
+            ox, oy = hx + 10 + d * 32, hy - 34
+            c.save(); c.arc(ox, oy, 23, 0, 2 * math.pi); c.clip()
+            c.rectangle(ox - 30, oy - 30, 60, 30); c.set_source_rgb(*WOLF); c.fill(); c.restore()
+            c.move_to(ox - 23, oy); c.line_to(ox + 23, oy); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    if brow:
+        c.set_source_rgb(*INK); c.set_line_width(9)
+        for d in (-1, 1):
+            ox = hx + 10 + d * 32
+            if brow == "angry": c.move_to(ox - 22, hy - 64 + 9 * d); c.line_to(ox + 22, hy - 64 - 9 * d)
+            else: c.move_to(ox - 22, hy - 64 - 9 * d); c.line_to(ox + 22, hy - 64 + 9 * d)
+            c.stroke()
+    # mouth
+    mx, my = sx + 4, sy + 26
+    if expr == "surprised":
+        c.save(); c.translate(mx, my + 8); c.scale(1, 1.3); c.arc(0, 0, 16, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(0.75, 0.15, 0.2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    elif expr == "laugh" or (talk and (t * 7) % 2 < 1):
+        c.move_to(mx - 50, my - 8); c.curve_to(mx - 34, my + 44, mx + 34, my + 44, mx + 46, my - 12); c.close_path()
+        c.set_source_rgb(0.75, 0.15, 0.2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+        c.set_source_rgb(1.0, 0.5, 0.6); c.save(); c.translate(mx, my + 20); c.scale(20, 9); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.fill()
+    elif expr in ("sad", "dizzy"):
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(mx - 34, my + 16); c.curve_to(mx - 16, my - 4, mx + 16, my - 4, mx + 34, my + 16); c.stroke()
+    else:   # happy / sneaky: goofy grin with two little fangs
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(mx - 48, my - 6); c.curve_to(mx - 25, my + 22, mx + 25, my + 22, mx + 46, my - 10); c.stroke()
+        c.set_source_rgb(1, 1, 1)
+        for fx in (mx - 22, mx + 18):
+            c.move_to(fx - 8, my + 8); c.line_to(fx + 8, my + 8); c.line_to(fx, my + 24); c.close_path()
+            c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke(); c.set_source_rgb(1, 1, 1)
+    c.restore()
+
+
+GOAT_COLS = [((0.98, 0.97, 0.93), (0.55, 0.36, 0.2)),   # white with brown patch
+             ((0.62, 0.42, 0.25), (0.95, 0.92, 0.85)),  # brown with white patch
+             ((0.3, 0.27, 0.27), (0.98, 0.97, 0.93))]   # black with white patch
+
+def goat(c, t, x, y, facing=1, sc=1.0, kind=0, expr="happy", run=False, jump=0.0, rot=0.0,
+         chew=False, bleat=False, look=(0, 0), squash=0.0, head_down=0.0, kid=False):
+    """Chubby goat, side view facing right. (x, y) = hooves on ground. kind 0/1/2 = colour.
+    head_down 0..1 lowers the head (grazing / headbutt). kid=True: little goat, no beard."""
+    body, patch = GOAT_COLS[kind]
+    c.save()
+    c.translate(x, y - jump); c.rotate(rot)
+    c.scale(facing * sc * (1 + squash * 0.25), sc * (1 - squash * 0.25))
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    ph = t * 18 if run else 0
+    # legs
+    for i, lx in enumerate((-48, -22, 30, 55)):
+        k = math.sin(ph + i * 1.6) if run else 0
+        fx = lx + 18 * k; fy = -6 * max(0, k)
+        c.move_to(lx, -55); c.line_to(fx, fy - 4)
+        c.set_source_rgb(*INK); c.set_line_width(22); c.stroke_preserve()
+        c.set_source_rgb(*(body if i % 2 else (body[0] * 0.88, body[1] * 0.88, body[2] * 0.88))); c.set_line_width(12); c.stroke()
+        c.rectangle(fx - 9, fy - 12, 18, 12); c.set_source_rgb(0.25, 0.2, 0.18); c.fill()
+    # tail (perky)
+    tw = math.sin(t * 9) * 0.3
+    c.save(); c.translate(-72, -100); c.rotate(-0.8 + tw)
+    c.move_to(0, 0); c.curve_to(-6, -20, -2, -34, 6, -38); c.curve_to(10, -24, 8, -8, 0, 0); c.close_path()
+    c.set_source_rgb(*body); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke(); c.restore()
+    # body
+    c.save(); c.translate(0, -88); c.scale(82, 46); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*body); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.save(); c.translate(0, -88); c.scale(82, 46); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.save(); c.clip()
+    c.save(); c.translate(-28, -110); c.scale(32, 22); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*patch); c.fill(); c.restore()
+    # neck + head
+    hd = head_down
+    hx, hy = 82 + 18 * hd, -150 + 90 * hd
+    c.move_to(55, -100); c.line_to(hx - 10, hy + 12)
+    c.set_source_rgb(*INK); c.set_line_width(44); c.stroke_preserve()
+    c.set_source_rgb(*body); c.set_line_width(32); c.stroke()
+    c.save(); c.translate(hx, hy); c.rotate(0.35 + 0.4 * hd)
+    # horns
+    if not kid:
+        for dx, col in ((-14, (0.75, 0.68, 0.55)), (2, (0.85, 0.78, 0.62))):
+            c.move_to(dx, -30); c.curve_to(dx - 10, -62, dx - 34, -72, dx - 46, -56)
+            c.set_source_rgb(*INK); c.set_line_width(16); c.stroke_preserve()
+            c.set_source_rgb(*col); c.set_line_width(9); c.stroke()
+    else:
+        for dx in (-12, 6):
+            c.arc(dx, -36, 7, 0, 2 * math.pi); c.set_source_rgb(0.85, 0.78, 0.62); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    # floppy ear (back)
+    c.save(); c.translate(-26, -14); c.rotate(0.5 + 0.1 * math.sin(t * 4))
+    c.save(); c.scale(30, 13); c.arc(-0.8, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*patch); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke(); c.restore()
+    # head shape (long face)
+    c.save(); c.scale(1, 0.82); c.arc(0, 0, 40, 0, 2 * math.pi); c.restore()
+    c.save(); c.translate(34, 8); c.scale(30, 24); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*body)
+    c.save(); c.scale(1, 0.82); c.arc(0, 0, 40, 0, 2 * math.pi); c.restore(); c.fill()
+    c.save(); c.translate(34, 8); c.scale(30, 24); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    c.save(); c.scale(1, 0.82); c.arc(0, 0, 40, 2.2, 5.8); c.restore(); c.stroke()
+    # beard
+    if not kid:
+        c.move_to(30, 26); c.line_to(22, 58); c.line_to(42, 30); c.close_path()
+        c.set_source_rgb(*patch); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    # nostril + eye
+    c.set_source_rgb(*INK); c.arc(56, 2, 4, 0, 2 * math.pi); c.fill()
+    ex, ey = 4, -8
+    if expr == "laugh":
+        c.set_line_width(4); c.arc(ex, ey + 3, 9, 1.1 * math.pi, 1.9 * math.pi); c.stroke()
+    elif expr == "sleep":
+        c.set_line_width(4); c.arc(ex, ey - 2, 9, 0.15 * math.pi, 0.85 * math.pi); c.stroke()
+    else:
+        er = 15 if expr in ("surprised", "scared") else 12
+        blink = (t % 2.9 + kind * 0.7) % 2.9 < 0.1 and expr == "happy"
+        if blink:
+            c.set_line_width(4); c.move_to(ex - 9, ey); c.line_to(ex + 9, ey); c.stroke()
+        else:
+            c.arc(ex, ey, er, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+            c.arc(ex + 3 + look[0] * 4, ey + 1 + look[1] * 4, er * 0.55, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1); c.arc(ex + 5, ey - 3, 2.5, 0, 2 * math.pi); c.fill()
+        if expr == "angry":
+            c.set_source_rgb(*INK); c.set_line_width(6)
+            c.move_to(ex - 14, ey - 22); c.line_to(ex + 14, ey - 12); c.stroke()
+    # mouth
+    mx, my = 44, 20
+    c.set_source_rgb(*INK); c.set_line_width(4)
+    if bleat or expr in ("surprised", "scared"):
+        c.save(); c.translate(mx, my + 2); c.scale(1, 0.8); c.arc(0, 0, 9, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(0.75, 0.15, 0.2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    elif chew:
+        k = math.sin(t * 16) * 4
+        c.move_to(mx - 12, my + k * 0.3); c.curve_to(mx - 4, my + 6 + k, mx + 4, my + 6 + k, mx + 12, my); c.stroke()
+    else:
+        c.arc(mx - 2, my - 6, 10, 0.25 * math.pi, 0.8 * math.pi); c.stroke()
+    # cheek
+    c.set_source_rgba(1, 0.45, 0.55, 0.5); c.arc(18, 14, 8, 0, 2 * math.pi); c.fill()
+    c.restore()
+    c.restore()
