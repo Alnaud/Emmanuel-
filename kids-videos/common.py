@@ -1271,3 +1271,219 @@ def goat(c, t, x, y, facing=1, sc=1.0, kind=0, expr="happy", run=False, jump=0.0
     c.set_source_rgba(1, 0.45, 0.55, 0.5); c.arc(18, 14, 8, 0, 2 * math.pi); c.fill()
     c.restore()
     c.restore()
+
+# ---------- Ep 10: Little Ant + Grasshopper (bug world) ----------
+ANT = (0.9, 0.3, 0.24)
+ANT_DARK = (0.62, 0.16, 0.14)
+ANT_BAND = (1.0, 0.82, 0.2)       # her yellow headband
+GH = (0.45, 0.82, 0.3)            # Grasshopper green
+GH_DARK = (0.27, 0.6, 0.17)
+GH_BELLY = (0.78, 0.94, 0.5)
+GH_TIE = (0.95, 0.25, 0.45)       # his pink bow tie
+FIDDLE = (0.78, 0.42, 0.16)
+FIDDLE_DARK = (0.5, 0.25, 0.08)
+SEED = (0.95, 0.78, 0.45)
+SEED_DARK = (0.75, 0.55, 0.25)
+
+def _mouth(c, fx, my, t, expr, talk, w=26):
+    if expr == "surprised" or (talk and (t * 7) % 2 < 1):
+        c.set_source_rgb(0.75, 0.15, 0.2); c.save(); c.translate(fx, my + 6); c.scale(1, 1.2)
+        c.arc(0, 0, w * 0.6, 0, 2 * math.pi); c.restore(); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    elif expr == "sad":
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(fx - w * 0.8, my + 14); c.curve_to(fx - 10, my - 4, fx + 10, my - 4, fx + w * 0.8, my + 14); c.stroke()
+    elif expr == "yum":
+        chew = math.sin(t * 2 * math.pi * 4)
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        c.move_to(fx - w, my); c.curve_to(fx - 10, my + 12 + 8 * chew, fx + 10, my + 12 + 8 * chew, fx + w, my); c.stroke()
+    elif expr == "shiver":
+        c.set_source_rgb(*INK); c.set_line_width(5)
+        c.move_to(fx - w, my + 4)
+        for k in range(1, 9): c.line_to(fx - w + k * w / 4, my + 4 + (6 if k % 2 else -6))
+        c.stroke()
+    else:
+        op = 1.4 if expr == "laugh" else 1.0
+        c.set_source_rgb(0.75, 0.15, 0.2)
+        c.move_to(fx - w, my - 4); c.curve_to(fx - w * 0.7, my + 26 * op, fx + w * 0.7, my + 26 * op, fx + w, my - 4)
+        c.close_path(); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+
+def seed(c, x, y, sc=1.0, rot=0.0):
+    """a big shiny seed / grain (x,y = centre)"""
+    if sc <= 0.01: return
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(sc, sc)
+    c.move_to(0, -62); c.curve_to(48, -50, 50, 40, 0, 58); c.curve_to(-50, 40, -48, -50, 0, -62); c.close_path()
+    c.set_source_rgb(*SEED); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.move_to(0, -48); c.curve_to(10, -10, 10, 20, 0, 44); c.set_source_rgb(*SEED_DARK); c.set_line_width(5); c.stroke()
+    c.save(); c.translate(-18, -20); c.rotate(0.3); c.scale(0.4, 1); c.arc(0, 0, 18, 0, 2 * math.pi); c.restore()
+    c.set_source_rgba(1, 1, 1, 0.6); c.fill()
+    c.restore()
+
+def ant(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, lh=None, rh=None, lh2=None, rh2=None, lf=None, rf=None,
+        expr="happy", look=(0, 0), talk=False, squash=0.0, sc=1.0):
+    """Little Ant: chubby red stickman-ant with a yellow headband, round bottom, two legs and
+    FOUR arms (upper pair lh/rh, lower pair lh2/rh2 - offsets from their shoulders, facing right)."""
+    c.save()
+    c.translate(x, feet_y); c.scale(sc, sc); c.translate(0, -100 - jump)
+    c.rotate(rot)
+    c.scale(facing * (1 + squash * 0.25), 1 - squash * 0.25)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    bob = math.sin(t * 2 * math.pi * 1.4) * 3
+    neck = (0, -95 + bob); sh = (0, -80 + bob); sh2 = (0, -42 + bob); head = (8, -165 + bob)
+    lf = lf or (-35, 100); rf = rf or (35, 100)
+    lh = lh or (-70, 50); rh = rh or (70, 50)
+    lh2 = lh2 or (-55, 45); rh2 = rh2 or (55, 45)
+    # round bottom (abdomen)
+    c.save(); c.translate(-58, -20); c.rotate(-0.25); c.scale(1.15, 1); c.arc(0, 0, 50, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*ANT); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.set_source_rgb(*ANT_DARK); c.set_line_width(7)
+    c.move_to(-82, -58); c.curve_to(-70, -30, -70, 0, -84, 22); c.stroke()
+    # legs + boots
+    for f, b in ((lf, -8), (rf, 8)):
+        thick(c, [(0, 0), bend_pt((0, 0), f, b), f], ANT, 16)
+    for f in (lf, rf):
+        c.save(); c.translate(f[0] + 10, f[1] + 2); c.scale(1.6, 0.9); c.arc(0, 0, 15, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*INK); c.fill()
+    # body
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(58); c.stroke_preserve()
+    c.set_source_rgb(*ANT); c.set_line_width(46); c.stroke()
+    # arms (lower pair first)
+    for s0, a, b in ((sh2, lh2, rh2), (sh, lh, rh)):
+        A = (s0[0] + a[0], s0[1] + a[1]); B = (s0[0] + b[0], s0[1] + b[1])
+        thick(c, [s0, bend_pt(s0, A, 16), A], ANT, 14); thick(c, [s0, bend_pt(s0, B, -16), B], ANT, 14)
+        for hnd in (A, B):
+            c.arc(*hnd, 14, 0, 2 * math.pi); c.set_source_rgb(*ANT); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    hx, hy = head
+    # antennae
+    for k in (-1, 1):
+        wob = math.sin(t * 6 + k) * 8
+        bx, by = hx + k * 26, hy - 60
+        ex, ey = hx + k * 70 + wob, hy - 150
+        c.move_to(bx, by); c.curve_to(bx + k * 5, by - 60, ex - k * 30, ey + 10, ex, ey)
+        c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+        c.arc(ex, ey, 14, 0, 2 * math.pi); c.set_source_rgb(*ANT); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # head
+    c.arc(hx, hy, 72, 0, 2 * math.pi)
+    c.set_source_rgb(*ANT); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # headband
+    c.save(); c.arc(hx, hy, 72, 0, 2 * math.pi); c.clip()
+    c.rectangle(hx - 80, hy - 62, 160, 20); c.set_source_rgb(*ANT_BAND); c.fill(); c.restore()
+    c.set_source_rgb(*ANT_BAND)
+    c.move_to(hx - 66, hy - 50); c.line_to(hx - 100, hy - 66 + math.sin(t * 8) * 6); c.line_to(hx - 96, hy - 38); c.close_path()
+    c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    fx = hx + 10
+    c.set_source_rgba(1, 0.6, 0.65, 0.6)
+    c.arc(fx - 46, hy + 22, 13, 0, 2 * math.pi); c.fill(); c.arc(fx + 46, hy + 22, 13, 0, 2 * math.pi); c.fill()
+    cartoon_eyes(c, fx, hy + 2, t, expr if expr not in ("sad", "yum", "shiver") else "happy", look, sep=27, r=18)
+    if expr == "sad":
+        c.set_source_rgb(*INK); c.set_line_width(5)
+        for d in (-1, 1):
+            c.move_to(fx + d * 14, hy - 26); c.line_to(fx + d * 40, hy - 36 + 6); c.stroke()
+    _mouth(c, fx, hy + 36, t, expr, talk, 20)
+    c.restore()
+
+def fiddle(c, x, y, rot=0.0, sc=1.0):
+    """little violin, (x,y) = body centre, neck points to +x"""
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(sc, sc)
+    c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    # neck + scroll
+    c.rectangle(30, -9, 105, 18); c.set_source_rgb(*INK); c.fill()
+    c.arc(142, 0, 13, 0, 2 * math.pi); c.set_source_rgb(*FIDDLE_DARK); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    # body: two lobes
+    c.move_to(-62, 0)
+    c.curve_to(-62, -48, -22, -46, -12, -28); c.curve_to(-4, -20, 6, -20, 14, -30)
+    c.curve_to(26, -46, 50, -40, 50, 0); c.curve_to(50, 40, 26, 46, 14, 30)
+    c.curve_to(6, 20, -4, 20, -12, 28); c.curve_to(-22, 46, -62, 48, -62, 0); c.close_path()
+    c.set_source_rgb(*FIDDLE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    for sy in (-1, 1):   # f-holes
+        c.move_to(-8, sy * 14); c.curve_to(-2, sy * 8, 4, sy * 20, 10, sy * 14)
+        c.set_source_rgb(*INK); c.set_line_width(3); c.stroke()
+    c.set_source_rgb(1, 0.95, 0.8); c.set_line_width(2)
+    for sy in (-4, 4):
+        c.move_to(-50, sy); c.line_to(140, sy * 0.5); c.stroke()
+    c.restore()
+
+def bow_stick(c, hx, hy, ang, L=190):
+    ex, ey = hx + L * math.cos(ang), hy + L * math.sin(ang)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.move_to(hx, hy); c.line_to(ex, ey); c.set_source_rgb(*INK); c.set_line_width(9); c.stroke()
+    nx, ny = -math.sin(ang) * 10, math.cos(ang) * 10
+    c.move_to(hx + nx, hy + ny); c.line_to(ex + nx, ey + ny); c.set_source_rgb(1, 0.97, 0.88); c.set_line_width(3); c.stroke()
+
+def grasshopper(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, lh=None, rh=None, lf=None, rf=None,
+                expr="happy", look=(0, 0), talk=False, squash=0.0, play=None, wet=0.0, sc=1.0):
+    """Grasshopper: tall green chubby stickman-grasshopper, big zig-zag back legs, long antennae,
+    pink bow tie. play = bow phase (radians) -> holds + plays his fiddle. wet: 0..1 droopy antennae."""
+    c.save()
+    c.translate(x, feet_y); c.scale(sc, sc); c.translate(0, -150 - jump)
+    c.rotate(rot)
+    c.scale(facing * (1 + squash * 0.25), 1 - squash * 0.25)
+    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    bob = math.sin(t * 2 * math.pi * 1.2) * 4
+    neck = (0, -150 + bob); sh = (0, -122 + bob); head = (16, -238 + bob)
+    lf = lf or (-30, 150); rf = rf or (40, 150)
+    if play is not None:
+        lh = (140, -82); rh = (-40 + 40 * math.sin(play), 0)
+    lh = lh or (-80, 105); rh = rh or (80, 105)
+    # zig-zag legs: thigh back to a high knee, shin down to the foot
+    for f, dk in ((lf, -1), (rf, 1)):
+        knee = (f[0] * 0.4 - 78 + dk * 8, f[1] * 0.25 - 40)
+        thick(c, [(0, 0), knee], GH, 30)
+        thick(c, [knee, f], GH, 16)
+        c.arc(*knee, 16, 0, 2 * math.pi); c.set_source_rgb(*GH_DARK); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+        c.save(); c.translate(f[0] + 14, f[1] + 3); c.scale(1.7, 0.85); c.arc(0, 0, 15, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*GH_DARK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # body
+    c.move_to(0, 0); c.line_to(*neck)
+    c.set_source_rgb(*INK); c.set_line_width(66); c.stroke_preserve()
+    c.set_source_rgb(*GH); c.set_line_width(52); c.stroke()
+    c.save(); c.translate(10, -70); c.scale(0.62, 1.25); c.arc(0, 0, 32, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*GH_BELLY); c.fill()
+    c.set_source_rgb(*GH_DARK); c.set_line_width(4)
+    for yy in (-100, -72, -44):
+        c.move_to(-6, yy); c.curve_to(4, yy + 6, 18, yy + 6, 28, yy); c.stroke()
+    # bow tie
+    ty = -140 + bob
+    for d in (-1, 1):
+        c.move_to(0, ty); c.line_to(d * 34, ty - 18); c.line_to(d * 34, ty + 18); c.close_path()
+        c.set_source_rgb(*GH_TIE); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    c.arc(0, ty, 9, 0, 2 * math.pi); c.set_source_rgb(*GH_TIE); c.fill_preserve(); c.set_source_rgb(*INK); c.stroke()
+    # fiddle under the chin (behind arms)
+    if play is not None:
+        fiddle(c, 42, -168 + bob, -0.35, 1.0)
+    LH = (sh[0] + lh[0], sh[1] + lh[1]); RH = (sh[0] + rh[0], sh[1] + rh[1])
+    thick(c, [sh, bend_pt(sh, LH, 24), LH], GH, 16); thick(c, [sh, bend_pt(sh, RH, -24), RH], GH, 16)
+    for hnd in (LH, RH):
+        c.arc(*hnd, 16, 0, 2 * math.pi); c.set_source_rgb(*GH); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    if play is not None:
+        bow_stick(c, RH[0] - 10, RH[1] + 10, -0.95, 210)
+    hx, hy = head
+    # antennae (long, swept back; droop when wet)
+    for k in (-1, 1):
+        wob = math.sin(t * 4 + k * 2) * 10
+        bx, by = hx - 10 + k * 22, hy - 62
+        droop = wet * 170
+        ex, ey = bx - 150 + k * 30 + wob, by - 170 + droop + k * 10
+        c.move_to(bx, by); c.curve_to(bx - 10, by - 90 + droop * 0.3, ex + 70, ey - 20, ex, ey)
+        c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+        c.arc(ex, ey, 9, 0, 2 * math.pi); c.set_source_rgb(*GH_DARK); c.fill()
+    # head: wide oval
+    c.save(); c.translate(hx, hy); c.scale(1.12, 0.92); c.arc(0, 0, 82, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*GH); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    fx = hx + 14
+    c.set_source_rgba(1, 0.5, 0.55, 0.45)
+    c.arc(fx - 58, hy + 22, 14, 0, 2 * math.pi); c.fill(); c.arc(fx + 62, hy + 22, 14, 0, 2 * math.pi); c.fill()
+    e = expr if expr not in ("sad", "yum", "shiver") else ("happy" if expr != "shiver" else "surprised")
+    cartoon_eyes(c, fx, hy - 14, t, e, look, sep=36, r=25)
+    if expr in ("sad", "shiver"):
+        c.set_source_rgb(*INK); c.set_line_width(6)
+        for d in (-1, 1):
+            c.move_to(fx + d * 18, hy - 50); c.line_to(fx + d * 52, hy - 42); c.stroke()
+    _mouth(c, fx + 4, hy + 32, t, expr, talk, 28)
+    c.restore()
