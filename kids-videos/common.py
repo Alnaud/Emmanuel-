@@ -1487,3 +1487,72 @@ def grasshopper(c, t, x, feet_y, facing=1, jump=0.0, rot=0.0, lh=None, rh=None, 
             c.move_to(fx + d * 18, hy - 50); c.line_to(fx + d * 52, hy - 42); c.stroke()
     _mouth(c, fx + 4, hy + 32, t, expr, talk, 28)
     c.restore()
+
+
+# ---------- Ep 11: Little Frog (Zuba's rainy-day friend) ----------
+FROG = (0.42, 0.8, 0.3)
+FROG_DARK = (0.26, 0.58, 0.18)
+FROG_BELLY = (0.85, 0.96, 0.6)
+
+def frog(c, t, x, feet_y, sc=1.0, facing=1, jump=0.0, rot=0.0, expr="happy", look=(0, 0),
+         croak=0.0, leap=0.0, squash=0.0):
+    """Little Frog. feet_y = ground line. leap 0..1 stretches the back legs (mid-jump).
+    expr: happy / laugh / surprised.  croak 0..1 puffs the throat bubble."""
+    c.save()
+    c.translate(x, feet_y - jump); c.rotate(rot)
+    c.scale(sc * facing * (1 + squash * 0.25), sc * (1 - squash * 0.25))
+    c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    def blob(cx, cy, rx, ry, col, lw=6):
+        c.save(); c.translate(cx, cy); c.scale(rx, ry); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*col); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(lw); c.stroke()
+    # back legs
+    if leap > 0.05:
+        for d in (-1, 1):
+            c.move_to(d * 45, -45); c.line_to(d * (55 + 30 * leap), -10 + 50 * leap); c.line_to(d * (40 + 50 * leap), 20 + 70 * leap)
+            c.set_source_rgb(*INK); c.set_line_width(34); c.stroke_preserve()
+            c.set_source_rgb(*FROG_DARK); c.set_line_width(22); c.stroke()
+            blob(d * (52 + 50 * leap), 24 + 70 * leap, 26, 12, FROG_DARK, 5)
+    else:
+        for d in (-1, 1):
+            blob(d * 68, -32, 44, 30, FROG_DARK)
+            blob(d * 92, -4, 30, 11, FROG_DARK, 5)
+    # body
+    blob(0, -78, 88, 66, FROG, 7)
+    blob(0, -56, 52, 34, FROG_BELLY, 0.01)
+    c.set_source_rgb(*FROG_DARK)
+    for (sx, sy, r) in [(-55, -105, 9), (60, -92, 7), (-30, -125, 6)]:
+        c.arc(sx, sy, r, 0, 2 * math.pi); c.fill()
+    # front feet
+    for d in (-1, 1):
+        blob(d * 34, -6, 22, 10, FROG, 5)
+    # throat bubble
+    if croak > 0.02:
+        blob(0, -40, 36 * croak + 6, 26 * croak + 4, (1.0, 0.75, 0.8), 5)
+    # cheeks
+    c.set_source_rgba(1, 0.45, 0.5, 0.45)
+    c.arc(-58, -78, 13, 0, 2 * math.pi); c.fill(); c.arc(58, -78, 13, 0, 2 * math.pi); c.fill()
+    # eyes on top
+    lx, ly = look
+    blink = (t % 2.9) < 0.12 and expr == "happy"
+    for d in (-1, 1):
+        ex, ey = d * 42, -140
+        blob(ex, ey, 34, 32, FROG, 6)
+        if expr == "laugh":
+            c.set_source_rgb(*INK); c.set_line_width(7)
+            c.arc(ex, ey + 6, 14, math.pi * 1.1, math.pi * 1.9); c.stroke()
+        elif blink:
+            c.set_source_rgb(*INK); c.set_line_width(6); c.move_to(ex - 14, ey); c.line_to(ex + 14, ey); c.stroke()
+        else:
+            er = 26 if expr == "surprised" else 22
+            c.arc(ex, ey, er, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            c.arc(ex + lx * 8, ey + ly * 8, 11, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1); c.arc(ex + lx * 8 + 4, ey + ly * 8 - 4, 4, 0, 2 * math.pi); c.fill()
+    # mouth
+    c.set_source_rgb(*INK); c.set_line_width(6)
+    if expr in ("laugh", "surprised"):
+        c.move_to(-46, -92); c.curve_to(-30, -45, 30, -45, 46, -92); c.close_path()
+        c.set_source_rgb(0.8, 0.2, 0.3); c.fill_preserve(); c.set_source_rgb(*INK); c.stroke()
+    else:
+        c.move_to(-52, -94); c.curve_to(-25, -66, 25, -66, 52, -94); c.stroke()
+    c.restore()
