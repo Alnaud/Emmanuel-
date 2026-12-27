@@ -1556,3 +1556,145 @@ def frog(c, t, x, feet_y, sc=1.0, facing=1, jump=0.0, rot=0.0, expr="happy", loo
     else:
         c.move_to(-52, -94); c.curve_to(-25, -66, 25, -66, 52, -94); c.stroke()
     c.restore()
+
+# ---------------- Ep 12: Little Crow + pebbles ----------------
+CROW = (0.26, 0.28, 0.44)          # deep blue-black feathers
+CROW_DARK = (0.17, 0.18, 0.3)
+CROW_LIGHT = (0.42, 0.45, 0.64)
+CROW_BEAK = (1.0, 0.68, 0.15)
+CROW_SCARF = (0.95, 0.3, 0.32)     # her little red scarf
+PEBBLE_COLS = [(0.66, 0.66, 0.7), (0.72, 0.6, 0.5), (0.55, 0.62, 0.72), (0.8, 0.76, 0.66), (0.6, 0.56, 0.62)]
+
+def pebble(c, x, y, r=36, col=PEBBLE_COLS[0], rot=0.0):
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(1.0, 0.78)
+    c.arc(0, 0, r, 0, 2 * math.pi); c.restore()
+    c.set_source_rgb(*col); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    c.save(); c.translate(x - r * 0.35, y - r * 0.3); c.rotate(rot); c.scale(r * 0.3, r * 0.16)
+    c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+    c.set_source_rgba(1, 1, 1, 0.55); c.fill()
+
+def crow(c, t, x, feet_y, sc=1.0, facing=1, jump=0.0, rot=0.0, expr="happy", look=(0, 0),
+         wing=0.0, flap=False, tilt=0.0, neck=0.0, beak_open=0.0, carry=None, belly=0.0,
+         sweat=False, think=False, squash=0.0, perch=False):
+    """Little Crow (Ep 12). feet_y = ground line. tilt (rad) bends the head down (peck / peek),
+    neck 0..1 stretches the neck, wing 0..1 raises the wing (flap=True flaps it), carry = pebble colour
+    held in the beak, belly 0..1 = full tummy, expr: happy / laugh / surprised / sad / sleep."""
+    c.save()
+    c.translate(x, feet_y - jump); c.rotate(rot)
+    c.scale(sc * facing * (1 + squash * 0.25), sc * (1 - squash * 0.25))
+    c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    def blob(cx, cy, rx, ry, col, lw=6, ang=0.0):
+        c.save(); c.translate(cx, cy); c.rotate(ang); c.scale(rx, ry); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore()
+        c.set_source_rgb(*col); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(lw); c.stroke()
+    # legs + toes
+    legs = 38 if perch else 62
+    for d in (-1, 1):
+        lx = d * 20
+        c.move_to(lx, -legs - 10); c.line_to(lx, -6)
+        c.set_source_rgb(*INK); c.set_line_width(16); c.stroke_preserve()
+        c.set_source_rgb(*CROW_BEAK); c.set_line_width(8); c.stroke()
+        for a in (-0.6, 0.0, 0.6):
+            c.move_to(lx, -6); c.line_to(lx + 24 * math.sin(a + 0.5), -6 + 10 * math.cos(a))
+            c.set_source_rgb(*INK); c.set_line_width(12); c.stroke_preserve()
+            c.set_source_rgb(*CROW_BEAK); c.set_line_width(5); c.stroke()
+    by = -legs - 70
+    br = 74 * (1 + 0.5 * belly)
+    # tail feathers
+    for k, a in enumerate((-0.35, 0.0, 0.35)):
+        c.save(); c.translate(-br * 0.8, by + 5); c.rotate(math.pi + a + 0.15)
+        c.move_to(0, -16); c.curve_to(40, -26, 80, -16, 92, 0); c.curve_to(80, 16, 40, 26, 0, 16); c.close_path()
+        c.set_source_rgb(*(CROW_DARK if k % 2 else CROW)); c.fill_preserve()
+        c.set_source_rgb(*INK); c.set_line_width(6); c.stroke(); c.restore()
+    u = clamp((tilt - 1.0) / 1.5)    # leaning right down: neck grows from the front of the body
+    sx, sy = 30 + 45 * u, by - 50 + 75 * u
+    L = 70 + 120 * neck
+    ang = -1.25 + tilt          # direction of neck (from +x axis)
+    hx, hy = sx + L * math.cos(ang), sy + L * math.sin(ang)
+    if u > 0.5:
+        ang = -1.25 + tilt          # direction of neck (from +x axis)
+        hx, hy = sx + L * math.cos(ang), sy + L * math.sin(ang)
+        c.move_to(sx, sy); c.line_to(hx, hy)
+        c.set_source_rgb(*INK); c.set_line_width(62); c.stroke_preserve()
+        c.set_source_rgb(*CROW); c.set_line_width(48); c.stroke()
+        # scarf
+        blob(sx + 6, sy + 6, 52, 22, CROW_SCARF, 5, ang=0.25)
+        c.move_to(sx - 30, sy + 10); c.line_to(sx - 70, sy + 40); c.line_to(sx - 40, sy + 48); c.close_path()
+        c.set_source_rgb(*CROW_SCARF); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    # body + belly
+    blob(0, by, br, 70 * (1 + 0.45 * belly), CROW, 7)
+    blob(18, by + 18, br * 0.62, 42 * (1 + 0.4 * belly), CROW_LIGHT, 0.01)
+    # wing (pivot on the shoulder)
+    wa = wing
+    if flap: wa = 0.5 + 0.5 * math.sin(t * 2 * math.pi * 3.2)
+    if think: wa = 0.0
+    c.save(); c.translate(-5, by - 25)
+    if think:   # wing tip on the chin, like "hmm"
+        c.rotate(-1.0)
+    else:
+        c.rotate(0.35 - 2.1 * wa)
+    c.move_to(0, -12)
+    c.curve_to(40, -40, 110, -30, 140, 10); c.curve_to(120, 20, 110, 30, 96, 26)
+    c.curve_to(90, 40, 70, 40, 62, 32); c.curve_to(40, 34, 10, 30, 0, 12); c.close_path()
+    c.set_source_rgb(*CROW_DARK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.restore()
+    # neck + head
+    if u <= 0.5:
+        ang = -1.25 + tilt          # direction of neck (from +x axis)
+        hx, hy = sx + L * math.cos(ang), sy + L * math.sin(ang)
+        c.move_to(sx, sy); c.line_to(hx, hy)
+        c.set_source_rgb(*INK); c.set_line_width(62); c.stroke_preserve()
+        c.set_source_rgb(*CROW); c.set_line_width(48); c.stroke()
+        # scarf
+        blob(sx + 6, sy + 6, 52, 22, CROW_SCARF, 5, ang=0.25)
+        c.move_to(sx - 30, sy + 10); c.line_to(sx - 70, sy + 40); c.line_to(sx - 40, sy + 48); c.close_path()
+        c.set_source_rgb(*CROW_SCARF); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(5); c.stroke()
+    c.save(); c.translate(hx, hy); c.rotate(tilt * 0.7)
+    c.arc(0, 0, 60, 0, 2 * math.pi); c.set_source_rgb(*CROW); c.fill_preserve()
+    c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # head tuft
+    for a in (-0.5, -0.1, 0.3):
+        c.move_to(-10 + 30 * a, -55); c.curve_to(-20 + 40 * a, -95, 10 + 40 * a, -95, 5 + 40 * a, -70)
+        c.set_source_rgb(*INK); c.set_line_width(7); c.stroke()
+    # beak
+    bo = 0.35 * beak_open
+    c.save(); c.translate(48, 4)
+    c.save(); c.rotate(-bo)
+    c.move_to(-6, -22); c.curve_to(30, -24, 60, -14, 82, 4); c.line_to(-6, 4); c.close_path()
+    c.set_source_rgb(*CROW_BEAK); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.restore()
+    c.save(); c.rotate(bo)
+    c.move_to(-6, 4); c.line_to(76, 6); c.curve_to(50, 22, 20, 24, -6, 20); c.close_path()
+    c.set_source_rgb(0.95, 0.55, 0.1); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(6); c.stroke()
+    c.restore()
+    if carry is not None:
+        pebble(c, 74, 10, 30, carry)
+    c.restore()
+    # cheek
+    c.set_source_rgba(1, 0.45, 0.55, 0.5); c.arc(20, 26, 13, 0, 2 * math.pi); c.fill()
+    # eyes
+    lx, ly = look
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for (ex, ey, r) in ((-2, -14, 19), (30, -16, 21)):
+        if expr == "laugh":
+            c.set_source_rgb(1, 1, 1); c.set_line_width(7)
+            c.new_sub_path(); c.arc(ex, ey + 4, r * 0.7, 1.1 * math.pi, 1.9 * math.pi); c.stroke()
+        elif expr == "sleep" or ((t % 3.3) < 0.12 and expr == "happy"):
+            c.set_source_rgb(1, 1, 1); c.set_line_width(6); c.move_to(ex - 12, ey); c.line_to(ex + 12, ey); c.stroke()
+        else:
+            er = r * (1.25 if expr == "surprised" else 1.0)
+            c.arc(ex, ey, er, 0, 2 * math.pi); c.set_source_rgb(1, 1, 1); c.fill_preserve()
+            c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+            pr = er * 0.5
+            c.arc(ex + lx * er * 0.4, ey + ly * er * 0.4, pr, 0, 2 * math.pi); c.fill()
+            c.set_source_rgb(1, 1, 1)
+            c.arc(ex + lx * er * 0.4 + pr * 0.4, ey + ly * er * 0.4 - pr * 0.4, pr * 0.35, 0, 2 * math.pi); c.fill()
+            if expr == "sad":   # droopy brows
+                c.set_source_rgb(1, 1, 1); c.set_line_width(5)
+                c.move_to(ex - 14, ey - r - 4); c.line_to(ex + 12, ey - r - 14 + (ex > 10) * 4); c.stroke()
+    if sweat:
+        ph = (t * 1.6) % 1
+        c.save(); c.translate(-40, -30 + 40 * ph); c.scale(1, 1.4); c.arc(0, 0, 10, 0, 2 * math.pi); c.restore()
+        c.set_source_rgba(0.55, 0.82, 1.0, 1 - ph); c.fill_preserve()
+        c.set_source_rgba(0.2, 0.35, 0.7, 1 - ph); c.set_line_width(3); c.stroke()
+    c.restore()
+    c.restore()
